@@ -2100,6 +2100,10 @@ export async function getDiscoveries(): Promise<Discovery[]> {
         { label: 'Status', value: statusName, kind: 'verified' },
         { label: 'Provider', value: launch.launch_service_provider?.name ?? 'Unknown', kind: 'verified' },
         ...(launch.mission?.name ? [{ label: 'Mission', value: String(launch.mission.name).slice(0, 90), kind: 'verified' as const }] : []),
+        ...((launches?.results ?? []).slice(0, 2).filter((o: any, oi: number) => oi !== li && o?.net && Math.abs(new Date(o.net).getTime() - netMs) < 12 * 3600000).map((o: any) => {
+          const gapH = Math.abs(new Date(o.net).getTime() - netMs) / 3600000;
+          return { label: 'Not alone', value: `${o.name ?? 'Another rocket'} launches ${gapH < 1 ? 'within the hour' : `${gapH.toFixed(1)} hours ${new Date(o.net).getTime() > netMs ? 'after' : 'before'}`} from ${o.pad?.location?.name ?? 'another pad'} — two countdowns on opposite parts of the planet at once`, kind: 'interpretation' as const };
+        })),
       ], sources: [src('Launch Library 2', 'https://thespacedevs.com/llapi')], related: ['Mission trajectory', 'Weather constraints', 'Pad cameras'] });
   });
 
