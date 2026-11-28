@@ -35,12 +35,26 @@ async function fetchText(url: string, timeoutMs = 6000): Promise<string | null> 
 let cache: { at: number; data: any } = { at: 0, data: null };
 
 async function buildLayers() {
-  const [quakes, eonet, gdacsXml, ovation] = await Promise.all([
+  const [quakes, eonet, gdacsXml, ovation, aisShips, milAir] = await Promise.all([
     fetchJson<any>('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson'),
     fetchJson<any>('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=40'),
     fetchText('https://www.gdacs.org/xml/rss.xml'),
     fetchJson<any>('https://services.swpc.noaa.gov/json/ovation_aurora_latest.json', 8000),
+    fetchJson<any>('https://meri.digitraffic.fi/api/ais/v1/locations', 9000),
+    fetchJson<any>('https://api.adsb.lol/v2/mil', 8000),
   ]);
+
+  const ships: LayerPoint[] = (aisShips?.features ?? [])
+    .filter((f: any) => Number.isFinite(f?.geometry?.coordinates?.[0]))
+    .filter((_: any, i: number) => i % 2 === 0)
+    .slice(0, 320)
+    .map((f: any) => ({ lat: Math.round(f.geometry.coordinates[1] * 100) / 100, lon: Math.round(f.geometry.coordinates[0] * 100) / 100, kind: 'ship' }));
+
+  const military: LayerPoint[] = (milAir?.ac ?? [])
+    .filter((a: any) => Number.isFinite(a?.lat) && Number.isFinite(a?.lon))
+    .filter((_: any, i: number) => i % 2 === 0)
+    .slice(0, 200)
+    .map((a: any) => ({ lat: Math.round(a.lat * 100) / 100, lon: Math.round(a.lon * 100) / 100, kind: 'military' }));
 
   const auroraCoords: number[][] = ovation?.coordinates ?? [];
   const auroraStride = Math.max(1, Math.ceil(auroraCoords.length / 2600));
@@ -87,6 +101,8 @@ async function buildLayers() {
     storms: storms.slice(0, 40),
     volcanoes: volcanoes.slice(0, 20),
     aurora,
+    ships,
+    military,
     auroraForecastTime: ovation?.['Forecast Time'],
     updatedAt: new Date().toISOString(),
   };
@@ -100,7 +116,7 @@ export async function GET() {
       cache = { at: now, data };
     }
   }
-  return NextResponse.json(cache.data ?? { quakes: [], fires: [], storms: [], volcanoes: [], aurora: [] }, {
+  return NextResponse.json(cache.data ?? { quakes: [], fires: [], storms: [], volcanoes: [], aurora: [], ships: [], military: [] }, {
     headers: { 'Cache-Control': 'public, max-age=240' },
   });
 }
