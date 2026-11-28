@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getInvestigations, riverServedColdAt } from '@/lib/live';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 // Editorial content tolerates minutes of staleness; some upstream calls are throttled
 // (ADS-B sampling is rate-limited to ~1/sec), so a cold fill can take 15s+. Serve any

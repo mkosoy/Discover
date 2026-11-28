@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { parseGdacsItems } from '@/lib/live';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string };
 
