@@ -739,7 +739,7 @@ export default function DiscoverApp() {
           // passed up, per the product bar.
           // Mirrors LiveImage's refresh list exactly — if the panel auto-refreshes it, it's a live window.
           const hasLiveWindow = (d: Discovery) => Boolean(d.mediaVideo || d.mediaAudio || d.visual === 'nasa-live' || (d.mediaImage && (/nesdis\.noaa\.gov|timeseriesplot|embed\.skylinewebcams|images\.webcamgalore\.com|services\.swpc\.noaa\.gov|sdo\.gsfc\.nasa\.gov|seismogram|images\.antarctica\.gov\.au|data:image\/svg/.test(d.mediaImage))));
-          const liveNow = discoveries.filter(hasLiveWindow).sort((a, b) => b.score - a.score).slice(0, 10);
+          const liveNow = discoveries.filter(hasLiveWindow).sort((a, b) => (Number(Boolean((b as any).inNews)) - Number(Boolean((a as any).inNews))) || b.score - a.score).slice(0, 10);
           if (!liveNow.length) return null;
           return <div className="browseGroup liveNowGroup">
             <h4>Live right now — tune in<span>{liveNow.length} windows open</span></h4>
