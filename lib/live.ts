@@ -516,6 +516,29 @@ ${dots}
   return svgUri(svg);
 }
 
+function buildPinSvg(lat: number, lon: number, title: string, color: string): string {
+  const W = 640, H = 360;
+  const px = ((lon + 180) / 360) * W;
+  const py = ((90 - lat) / 180) * (H - 60) + 30;
+  const grid = [-120, -60, 0, 60, 120].map(l => `<line x1="${(((l + 180) / 360) * W).toFixed(1)}" y1="30" x2="${(((l + 180) / 360) * W).toFixed(1)}" y2="${H - 30}" stroke="#16324a" stroke-width="0.7"/>`).join('') +
+    [-60, -30, 0, 30, 60].map(l => `<line x1="0" y1="${(((90 - l) / 180) * (H - 60) + 30).toFixed(1)}" x2="${W}" y2="${(((90 - l) / 180) * (H - 60) + 30).toFixed(1)}" stroke="#16324a" stroke-width="0.7"/>`).join('');
+  const cross = `<line x1="${px.toFixed(1)}" y1="30" x2="${px.toFixed(1)}" y2="${H - 30}" stroke="${color}" stroke-width="0.5" opacity="0.35"/><line x1="0" y1="${py.toFixed(1)}" x2="${W}" y2="${py.toFixed(1)}" stroke="${color}" stroke-width="0.5" opacity="0.35"/>`;
+  const rings = [10, 22, 36].map((r, i) => `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="none" stroke="${color}" stroke-width="1.4" opacity="0.8"><animate attributeName="r" values="${r * 0.4};${r * 1.5}" dur="${(1.6 + i * 0.55).toFixed(2)}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.85;0" dur="${(1.6 + i * 0.55).toFixed(2)}s" repeatCount="indefinite"/></circle>`).join('');
+  const fmtLat = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}`;
+  const fmtLon = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+<rect width="${W}" height="${H}" fill="#04070f"/>
+${grid}
+${cross}
+${rings}
+<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" fill="${color}"><animate attributeName="r" values="4;6.5;4" dur="1.6s" repeatCount="indefinite"/></circle>
+<text x="24" y="24" fill="#f2e3b3" font-family="monospace" font-size="15" font-weight="bold">${title.slice(0, 60).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>
+<text x="${Math.min(px + 14, W - 150).toFixed(1)}" y="${Math.max(py - 12, 44).toFixed(1)}" fill="${color}" font-family="monospace" font-size="12">${fmtLat} ${fmtLon}</text>
+<text x="24" y="${H - 10}" fill="#5a7a95" font-family="monospace" font-size="10">the instrument's position, live on the grid</text>
+</svg>`;
+  return svgUri(svg);
+}
+
 function buildWaveformSvg(label: string): string {
   const W = 640, H = 360;
   const bars = Array.from({ length: 42 }, (_, i) => {
@@ -1135,7 +1158,7 @@ function connectDiscoveries(out: Discovery[]) {
   // media gets a living pin — an animated marker on the grid, never an empty panel.
   for (const d of out) {
     if (!d.mediaVideo && !d.mediaAudio && !d.mediaImage && d.location && isFinite(d.location.lat) && isFinite(d.location.lon)) {
-      const pin = buildSkyMapSvg([{ lat: d.location.lat, lon: d.location.lon }], d.title, d.template === 'ocean' ? '#5fa8ff' : d.template === 'atmosphere' ? '#7fd4ff' : '#ffcf5c');
+      const pin = buildPinSvg(d.location.lat, d.location.lon, d.title, d.template === 'ocean' ? '#5fa8ff' : d.template === 'atmosphere' ? '#7fd4ff' : '#ffcf5c');
       if (pin) { d.mediaImage = pin; d.mediaAlt = `${d.title} — location on the live grid`; }
     }
   }
