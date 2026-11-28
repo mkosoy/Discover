@@ -1131,6 +1131,14 @@ function detectConvergences(out: Discovery[]): void {
 
 function connectDiscoveries(out: Discovery[]) {
   detectConvergences(out);
+  // Media-gap filler: every card earns a visual. Anything with a position but no
+  // media gets a living pin — an animated marker on the grid, never an empty panel.
+  for (const d of out) {
+    if (!d.mediaVideo && !d.mediaAudio && !d.mediaImage && d.location && isFinite(d.location.lat) && isFinite(d.location.lon)) {
+      const pin = buildSkyMapSvg([{ lat: d.location.lat, lon: d.location.lon }], d.title, d.template === 'ocean' ? '#5fa8ff' : d.template === 'atmosphere' ? '#7fd4ff' : '#ffcf5c');
+      if (pin) { d.mediaImage = pin; d.mediaAlt = `${d.title} — location on the live grid`; }
+    }
+  }
   out.sort((a, b) => b.score - a.score);
   return out.map(discovery => ({
     ...discovery,
