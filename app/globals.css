@@ -50,7 +50,7 @@ main.watching .heroCopy{opacity:0;transform:translateY(-8px);pointer-events:none
 .memoryNote{pointer-events:auto;display:block;margin-top:14px;max-width:430px;text-align:left;padding:11px 15px;border-radius:16px;border:1px solid rgba(246,201,111,.35);background:rgba(246,201,111,.1);backdrop-filter:blur(14px);color:#f4e2b8;font-size:13px;line-height:1.45}.memoryNote:hover{background:rgba(246,201,111,.16)}.ambient{display:flex;align-items:center;gap:10px;border-radius:999px;padding:16px 24px;backdrop-filter:blur(20px);border:1px solid var(--line);background:rgba(5,12,26,.62);color:#dcecff;box-shadow:0 18px 60px rgba(0,0,0,.35);transition:.25s transform,.25s background}.ambient.active{background:rgba(143,231,255,.2);border-color:rgba(143,231,255,.4)}.ambient:active{transform:scale(.96)}@media(max-width:760px){.ambient{padding:13px 12px;font-size:14px;white-space:nowrap}.memoryNote{font-size:12px;max-width:100%}}
 @media(max-width:760px){.ambient{font-size:0;gap:0}.ambient svg{margin:0}.actionDock{gap:5px}}
 
-.layerLegend.interactive{pointer-events:auto;display:flex;flex-wrap:wrap;gap:5px;max-width:min(300px,32vw)}
+.layerLegend.interactive{pointer-events:auto;display:flex;flex-wrap:wrap;gap:5px;max-width:min(340px,36vw);bottom:max(104px,calc(env(safe-area-inset-bottom) + 92px))}
 .layerLegend.interactive button{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.13);background:rgba(6,12,24,.5);color:#c8d8e8;font-size:11px;cursor:pointer;backdrop-filter:blur(6px);transition:all .15s;font-family:inherit}
 .layerLegend.interactive button.off{opacity:.38;border-style:dashed}
 .layerLegend.interactive button:hover{border-color:rgba(143,231,255,.45)}
