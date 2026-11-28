@@ -801,7 +801,7 @@ export default function DiscoverApp() {
       </div>
     </div>}
 
-    <AnimatePresence mode="wait">
+    <AnimatePresence>
       {mode === 'discover' && active && panelOpen && <motion.aside key={active.id} className="discoveryPanel" initial={{ opacity: 0, y: 42, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 26, scale: .985 }} transition={{ type: 'spring', damping: 26, stiffness: 230 }}>
         <button className="panelClose" aria-label="Hide discovery" onClick={() => setPanelOpen(false)}><X size={17} /></button>
         <div className="panelMedia">{active.visual === 'nasa-live' ?
@@ -875,13 +875,19 @@ export default function DiscoverApp() {
 
 
 function LiveVideo({ src, title, autoPlay = false }: { src: string; title: string; autoPlay?: boolean }) {
-  const [playing, setPlaying] = useState(autoPlay);
-  useEffect(() => setPlaying(autoPlay), [src, autoPlay]);
+  // Touch devices: never autoplay into a mounted-on-load iframe. iOS Safari both
+  // gates playback behind a user gesture and frequently fails to paint iframes
+  // mounted inside animated panels — the result is a blank white rectangle.
+  // Poster-first always renders (plain img) and the iframe only mounts post-tap.
+  const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  const shouldAuto = autoPlay && !coarse;
+  const [playing, setPlaying] = useState(shouldAuto);
+  useEffect(() => setPlaying(shouldAuto), [src, shouldAuto]);
   const id = src.match(/embed\/([^?]+)/)?.[1];
   const embedSrc = playing && id && !src.includes('autoplay=1') ? `${src}${src.includes('?') ? '&' : '?'}autoplay=1&mute=1&playsinline=1` : src;
   if (playing || !id) return <iframe title={title} src={embedSrc} allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen />;
   return <button className="videoPoster" onClick={() => setPlaying(true)} aria-label={`Play ${title}`}>
-    <img src={`https://img.youtube.com/vi/${id}/hqdefault.jpg`} alt="" />
+    <img src={`https://img.youtube.com/vi/${id}/hqdefault.jpg`} alt="" onError={e => { const img = e.currentTarget; if (!img.dataset.fbk) { img.dataset.fbk = '1'; img.src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`; } }} />
     <span><Play size={18} />Open live stream</span>
   </button>;
 }
