@@ -3323,18 +3323,26 @@ export async function getDiscoveries(): Promise<Discovery[]> {
   // underreported gems — the entire point of the product.
   if (newsXml && typeof newsXml === 'string') {
     const STOP = new Set(['the','a','an','and','or','of','in','on','at','to','for','with','after','over','amid','says','say','new','now','live','right','earth','measured','being','what','why','how','is','are','was','were','has','have','its','it','this','that','these','those','from','into','their','they','them','his','her','she','him','you','your','but','not','will','would','could','than','then','when','where','which','while','about','against','between','under','more','most','first','second','just','like','some','any','all','who','whom','whose','been','being','does','doing','done','make','makes','made','take','takes','get','gets','got','one','two','three','year','years','day','days','time','times','people','world','report','reports','according','update','updates','watch','video','photos']);
-    const items = [...newsXml.matchAll(/<item>[\s\S]*?<title>([^<]+)<\/title>/g)].map(m => m[1]).slice(0, 40);
+    const items = [...newsXml.matchAll(/<item>[\s\S]*?<title>([^<]+)<\/title>/g)].map(m => m[1].replace(/\s+-\s+[^-]+$/, '')).slice(0, 40);
     const headlineSets = items.map(h => new Set(h.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w))));
     for (const card of out) {
       const cardText = `${card.title} ${card.location?.label ?? ''}`.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
       const cardWords = new Set(cardText.split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)));
+      // Proper nouns from the original casing — capitalized multi-letter words
+      // (francisco, kilauea, vancouver). A single proper-name overlap with a
+      // headline is strong evidence of coverage; generic words never suffice alone.
+      const properNouns = new Set(
+        `${card.title} ${card.location?.label ?? ''}`.split(/[^A-Za-z]+/)
+          .filter((w, i) => w.length >= 6 && /^[A-Z]/.test(w) && i > 0)
+          .map(w => w.toLowerCase())
+      );
       let inNews = false;
       for (const hs of headlineSets) {
         let overlap = 0;
+        let properHit = false;
         for (const w of cardWords) if (hs.has(w)) overlap++;
-        // A single proper-name overlap (city/country/disaster-word) or any 2+
-        // shared significant words counts as news coverage.
-        if (overlap >= 2) { inNews = true; break; }
+        for (const p of properNouns) if (hs.has(p)) { properHit = true; break; }
+        if (overlap >= 2 || properHit) { inNews = true; break; }
       }
       (card as any).inNews = inNews;
     }
