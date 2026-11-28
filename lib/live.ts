@@ -2069,10 +2069,39 @@ export async function getDiscoveries(): Promise<Discovery[]> {
     });
   }
 
-  const launch = launches?.results?.[0];
-  if (launch) out.push({ id: `launch-${launch.id}`, entityId: launch.id, occurredAt: launch.net, template: 'launch', title: launch.name, kicker: 'Upcoming space mission', visual: 'launch', score: 70 + ((typeof launch.image === 'string' ? launch.image : launch.image?.image_url) ? 2 : 0), freshness: launch.net ? until(launch.net) : 'scheduled', mediaImage: (() => { const img = typeof launch.image === 'string' ? launch.image : (launch.image?.image_url ?? launch.image?.url); return typeof img === 'string' && img.startsWith('http') ? img : undefined; })(), mediaAlt: `${launch.name} — mission imagery`, location: { lat: launch.pad?.latitude ?? 28.6, lon: launch.pad?.longitude ?? -80.6, label: launch.pad?.location?.name ?? launch.pad?.name ?? 'Launch complex' }, summary: `${launch.name} is scheduled from ${launch.pad?.name ?? 'a launch complex'}. Countdowns can change, so Elsewhere distinguishes the published schedule from confirmation.`, facts: [
-    { label: 'Window', value: launch.net ? new Date(launch.net).toLocaleString() : 'TBD', kind: 'verified' }, { label: 'Status', value: launch.status?.name ?? 'Unknown', kind: 'verified' }, { label: 'Provider', value: launch.launch_service_provider?.name ?? 'Unknown', kind: 'verified' }
-  ], sources: [src('Launch Library 2', 'https://thespacedevs.com/llapi')], related: ['Mission trajectory', 'Weather constraints', 'Pad cameras'] });
+  const ytId = (u?: string) => u ? (u.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1]) : undefined;
+  (launches?.results ?? []).slice(0, 2).forEach((launch: any, li: number) => {
+    if (!launch) return;
+    const netMs = launch.net ? new Date(launch.net).getTime() : NaN;
+    const minsTo = isFinite(netMs) ? (netMs - Date.now()) / 60000 : Infinity;
+    const vids: any[] = launch.vid_urls ?? launch.vidURLs ?? [];
+    const yt = vids.map(v => ytId(typeof v === 'string' ? v : (v?.url ?? ''))).find(Boolean);
+    const imminent = minsTo < 180 && minsTo > -120;
+    const soon = minsTo < 1440;
+    const score = 70 + (soon ? 10 : 0) + (imminent ? 18 : 0) - li * 8;
+    const statusName = launch.status?.name ?? 'Unknown';
+    const img = typeof launch.image === 'string' ? launch.image : (launch.image?.image_url ?? launch.image?.url);
+    const tminus = !isFinite(netMs) ? 'TBD'
+      : minsTo > 120 ? `T-minus ${Math.floor(minsTo / 60)}h ${Math.round(minsTo % 60)}m`
+      : minsTo > 0 ? `T-minus ${Math.max(1, Math.round(minsTo))} minutes`
+      : minsTo > -120 ? 'in progress — watch now'
+      : 'window passed';
+    out.push({ id: `launch-${launch.id}`, entityId: launch.id, occurredAt: launch.net, template: 'launch', title: launch.name, kicker: imminent ? 'Launching imminently — tune in live' : soon ? 'Launching soon' : 'Upcoming space mission', visual: 'launch', score, freshness: launch.net ? until(launch.net) : 'scheduled',
+      ...(imminent && yt ? { mediaVideo: `https://www.youtube.com/embed/${yt}` } : {}),
+      mediaImage: typeof img === 'string' && img.startsWith('http') ? img : undefined,
+      mediaAlt: `${launch.name} — mission imagery`,
+      location: { lat: parseFloat(launch.pad?.latitude) || 28.6, lon: parseFloat(launch.pad?.longitude) || -80.6, label: launch.pad?.location?.name ?? launch.pad?.name ?? 'Launch complex' },
+      summary: imminent
+        ? `${launch.name} is in its final countdown at ${launch.pad?.name ?? 'the pad'}. This is one of the few events on Earth you can watch happen live, exactly on schedule — the countdown is public, the stream is direct.${yt ? ' The live broadcast is embedded above.' : ''}`
+        : `${launch.name} is scheduled from ${launch.pad?.name ?? 'a launch complex'}. Countdowns can change, so Elsewhere distinguishes the published schedule from confirmation.`,
+      facts: [
+        { label: 'Countdown', value: tminus, kind: 'verified' },
+        { label: 'Window', value: launch.net ? new Date(launch.net).toLocaleString() : 'TBD', kind: 'verified' },
+        { label: 'Status', value: statusName, kind: 'verified' },
+        { label: 'Provider', value: launch.launch_service_provider?.name ?? 'Unknown', kind: 'verified' },
+        ...(launch.mission?.name ? [{ label: 'Mission', value: String(launch.mission.name).slice(0, 90), kind: 'verified' as const }] : []),
+      ], sources: [src('Launch Library 2', 'https://thespacedevs.com/llapi')], related: ['Mission trajectory', 'Weather constraints', 'Pad cameras'] });
+  });
 
   const gdacsCamItems = parseGdacsItems(gdacsXml).filter((item: any) => Date.now() - new Date(item.published).getTime() < 1000 * 60 * 60 * 96);
   const camProximity = (camera: (typeof publicCameras)[number]) => {
