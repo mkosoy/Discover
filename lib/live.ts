@@ -4309,7 +4309,13 @@ export async function getInvestigations(): Promise<Investigation[]> {
     out.push({
       id: 'measured-planet-live',
       title: `Right now, physical instruments are reading the planet: a buoy at ${rough.waveHeight.toFixed(1)} m seas${tideHit && Math.abs(tideHit.anomaly) >= 0.15 ? `, a tide gauge ${Math.round(Math.abs(tideHit.anomaly) * 100)} cm off its moon` : ''}`,
-      dek: `Not models — instruments. ${invBuoys.length} moored buoys are riding the open ocean reporting real wave heights; ${invTides?.length ?? 0} coastal tide gauges compare the actual sea against the astronomically predicted one; ${invDarts?.length ?? 0} bottom pressure recorders on the Pacific seafloor weigh the entire water column overhead; ${invRivers?.length ?? 0} continental river gauges measure what the land is shedding; a lightning mapper in orbit counts optical flashes directly. This investigation is the planet's sensor network, read live, with the measurement method labeled on every number.`,
+      dek: `Not models — instruments. ${[
+        `${invBuoys.length} moored buoys are riding the open ocean reporting real wave heights`,
+        ...(invTides?.length ? [`${invTides.length} coastal tide gauges compare the actual sea against the astronomically predicted one`] : []),
+        ...(invDarts?.length ? [`${invDarts.length} bottom pressure recorders on the Pacific seafloor weigh the entire water column overhead`] : []),
+        ...(invRivers?.length ? [`${invRivers.length} continental river gauges measure what the land is shedding`] : []),
+        'a lightning mapper in orbit counts optical flashes directly',
+      ].join('; ')}. This investigation is the planet's sensor network, read live, with the measurement method labeled on every number.`,
       status: 'corroborated', location: { lat: rough.lat, lon: rough.lon, label: rough.name },
       updatedAt: new Date().toISOString(), confidence: 92,
       evidence: [
