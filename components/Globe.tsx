@@ -2,7 +2,7 @@
 
 import { Canvas, useFrame, useLoader } from '@react-three/fiber';
 import { Line, OrbitControls, Stars } from '@react-three/drei';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Discovery, Investigation } from '@/lib/types';
 import type { PublicCamera } from '@/lib/cameras';
@@ -76,6 +76,60 @@ function quakeAgeColor(point: LayerPoint) {
   if (age < 360) return '#ff9a5c';
   if (age < 1080) return '#e06a3a';
   return '#8a4526';
+}
+
+function IssMover() {
+  const ref = useRef<THREE.Group>(null);
+  const trailRef = useRef<THREE.InstancedMesh>(null);
+  const [pos, setPos] = useState<{ lat: number; lon: number }>();
+  const trail = useRef<Array<{ lat: number; lon: number }>>([]);
+  const target = useRef<THREE.Vector3>();
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => fetch('https://api.wheretheiss.at/v1/satellites/25544')
+      .then(r => r.json())
+      .then(data => {
+        if (cancelled || !isFinite(data.latitude) || !isFinite(data.longitude)) return;
+        const next = { lat: data.latitude, lon: data.longitude };
+        setPos(prev => {
+          if (prev && Math.abs(prev.lon - next.lon) < 20) {
+            trail.current = [...trail.current.slice(-24), next];
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+    load();
+    const interval = setInterval(load, 8000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, []);
+  useFrame(() => {
+    if (!ref.current || !pos) return;
+    const dest = latLon(pos.lat, pos.lon, 1.52);
+    if (!target.current) target.current = dest.clone();
+    target.current.lerp(dest, .012);
+    ref.current.position.copy(target.current);
+  });
+  useEffect(() => {
+    if (!trailRef.current) return;
+    const matrix = new THREE.Matrix4();
+    trail.current.forEach((point, index) => {
+      matrix.setPosition(latLon(point.lat, point.lon, 1.51));
+      trailRef.current?.setMatrixAt(index, matrix);
+    });
+    trailRef.current.instanceMatrix.needsUpdate = true;
+  }, [pos]);
+  if (!pos) return null;
+  return <>
+    <group ref={ref}>
+      <mesh><sphereGeometry args={[.018, 12, 12]} /><meshBasicMaterial color="#cfe8ff" /></mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.036, .0016, 6, 32]} /><meshBasicMaterial color="#8fbfff" transparent opacity={.55} /></mesh>
+    </group>
+    <instancedMesh key={`iss-trail-${trail.current.length}`} ref={trailRef} args={[undefined, undefined, Math.max(1, trail.current.length)]}>
+      <sphereGeometry args={[.006, 6, 6]} />
+      <meshBasicMaterial color="#7fb8ff" transparent opacity={.34} />
+    </instancedMesh>
+  </>;
 }
 
 function PlanetActivity({ layers }: { layers: PlanetLayers }) {
@@ -159,6 +213,7 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
       return <Marker key={d.id} discovery={d} slot={slot} active={active?.id === d.id} onSelect={onSelect} />;
     })}
     {Boolean(sky?.length) && <SkyTraffic positions={sky!} />}
+    <IssMover />
     <CameraPins cameras={cameras.filter(camera => !discoveries.some(discovery => camera.youtubeId ? discovery.mediaVideo?.includes(camera.youtubeId) : false))} activeId={active?.id?.startsWith('camera-pin-') ? active.id.slice(11) : undefined} onSelect={onSelectCamera} />
     {investigations.map(i => <InvestigationMarker key={i.id} investigation={i} active={active?.id === i.id} onSelect={onSelectInvestigation} />)}
   </group>;

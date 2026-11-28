@@ -200,6 +200,16 @@ export default function DiscoverApp() {
     return () => window.clearTimeout(timer);
   }, []);
   const [sky, setSky] = useState<{ lat: number; lon: number }[]>([]);
+  const [visibleLayers, setVisibleLayers] = useState<Record<string, boolean>>(() => {
+    if (typeof window === 'undefined') return {};
+    try { return JSON.parse(window.localStorage.getItem('elsewhere-layers') ?? '{}'); } catch { return {}; }
+  });
+  const layerOn = (key: string) => visibleLayers[key] !== false;
+  const toggleLayer = (key: string) => setVisibleLayers(prev => {
+    const next = { ...prev, [key]: !layerOn(key) };
+    try { window.localStorage.setItem('elsewhere-layers', JSON.stringify(next)); } catch { /* ignore */ }
+    return next;
+  });
   const [layers, setLayers] = useState<any>();
   useEffect(() => {
     let cancelled = false;
@@ -641,7 +651,7 @@ export default function DiscoverApp() {
   };
 
   return <main className={`mode-${mode} ${panelOpen ? 'panel-open' : 'panel-closed'} ${watching ? 'watching' : ''}`}>
-    <Globe active={globeFocus} discoveries={discoveries} investigations={investigations} cameras={publicCameras} sky={sky} layers={layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => setPanelOpen(false)} />
+    <Globe active={globeFocus} discoveries={layerOn('signals') ? discoveries : []} investigations={investigations} cameras={layerOn('cameras') ? publicCameras : []} sky={layerOn('aircraft') ? sky : []} layers={layers ? { ...layers, quakes: layerOn('quakes') ? layers.quakes : [], fires: layerOn('fires') ? layers.fires : [], storms: layerOn('storms') ? layers.storms : [], aurora: layerOn('aurora') ? layers.aurora : [] } : layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => setPanelOpen(false)} />
     <header className="topbar">
       <div className="brand"><Globe2 size={22} /><span>Elsewhere</span></div>
       <nav>
@@ -653,7 +663,7 @@ export default function DiscoverApp() {
     <section className="heroCopy">
       <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .9, delay: .3 }}>Live Earth intelligence</motion.p>
       <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.1, delay: .55 }}>Discover what’s happening.<br /><span>Understand what it means.</span></motion.h1>
-      <motion.p className="interactionHint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1, delay: 1.15 }}>Drag Earth · tap anywhere · {cameraCoverage().total} look-ins · teal video · gold imagery</motion.p>
+      <motion.p className="interactionHint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1, delay: 1.15 }}>Drag Earth · tap a glowing dot · double-tap open ground to read it · {cameraCoverage().total} look-ins</motion.p>
       {memoryNote && <motion.button className="memoryNote" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .8, delay: 1.4 }} onClick={() => setMemoryNote(undefined)}>
         {memoryNote.count} new live moments since {new Date(memoryNote.since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} — including “{memoryNote.highlight}”
       </motion.button>}
@@ -668,12 +678,14 @@ export default function DiscoverApp() {
       {geoNotice && <motion.div className="breakingToast geoNotice" initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{geoNotice}</motion.div>}
     </AnimatePresence>
 
-    {layers && (layers.quakes.length + layers.fires.length + layers.storms.length > 0) && <div className="layerLegend" aria-hidden>
-      <span><i className="dotQuake" />earthquakes this week — brighter is fresher</span>
-      {layers.fires.length > 0 && <span><i className="dotFire" />active fires</span>}
-      {layers.storms.length > 0 && <span><i className="dotStorm" />storms / floods</span>}
-      {layers.aurora?.length > 0 && <span><i className="dotAurora" />aurora oval forecast</span>}
-      <span><i className="dotSky" />aircraft now</span>
+    {layers && (layers.quakes.length + layers.fires.length + layers.storms.length > 0) && <div className="layerLegend interactive" aria-label="Toggle what shows on Earth">
+      <button className={layerOn('quakes') ? 'on' : 'off'} onClick={() => toggleLayer('quakes')} title="Toggle earthquakes"><i className="dotQuake" />quakes</button>
+      {layers.fires.length > 0 && <button className={layerOn('fires') ? 'on' : 'off'} onClick={() => toggleLayer('fires')} title="Toggle fires"><i className="dotFire" />fires</button>}
+      {layers.storms.length > 0 && <button className={layerOn('storms') ? 'on' : 'off'} onClick={() => toggleLayer('storms')} title="Toggle storms"><i className="dotStorm" />storms</button>}
+      {layers.aurora?.length > 0 && <button className={layerOn('aurora') ? 'on' : 'off'} onClick={() => toggleLayer('aurora')} title="Toggle aurora oval"><i className="dotAurora" />aurora</button>}
+      <button className={layerOn('aircraft') ? 'on' : 'off'} onClick={() => toggleLayer('aircraft')} title="Toggle aircraft"><i className="dotSky" />aircraft</button>
+      <button className={layerOn('signals') ? 'on' : 'off'} onClick={() => toggleLayer('signals')} title="Toggle live signal cards"><i className="dotSignal" />signals</button>
+      <button className={layerOn('cameras') ? 'on' : 'off'} onClick={() => toggleLayer('cameras')} title="Toggle cameras"><i className="dotCam" />cameras</button>
     </div>}
 
     <div className="actionDock">
