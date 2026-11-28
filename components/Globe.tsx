@@ -299,7 +299,8 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
     const s = active ? 1.25 + Math.sin(clock.elapsedTime * 4) * .12 : .65;
     ref.current.scale.setScalar(s);
   });
-  const color = active ? '#8fe7ff' : discovery.mediaVideo ? '#67e8c3' : discovery.visual === 'fire' ? '#ff9b70' : discovery.visual === 'ocean' ? '#69b7ff' : discovery.visual === 'storm' ? '#9aa8ff' : discovery.visual === 'seismic' ? '#ff7f6e' : discovery.visual === 'aurora' ? '#a5f3c8' : '#f6c96f';
+  const isCataclysm = Boolean((discovery as any).cataclysm);
+  const color = active ? '#8fe7ff' : isCataclysm ? '#ff3b30' : discovery.mediaVideo ? '#67e8c3' : discovery.visual === 'fire' ? '#ff9b70' : discovery.visual === 'ocean' ? '#69b7ff' : discovery.visual === 'storm' ? '#9aa8ff' : discovery.visual === 'seismic' ? '#ff7f6e' : discovery.visual === 'aurora' ? '#a5f3c8' : '#f6c96f';
   return <group
     ref={ref}
     position={pos}
@@ -315,6 +316,7 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
     <mesh><sphereGeometry args={[.023, 18, 18]} /><meshBasicMaterial color={color} /></mesh>
     <mesh><sphereGeometry args={[.075, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     {active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.05, .0025, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.72} /></mesh>}
+    {isCataclysm && !active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.062, .0035, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.6} /></mesh>}
   </group>;
 }
 

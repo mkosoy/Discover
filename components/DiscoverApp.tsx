@@ -284,6 +284,9 @@ export default function DiscoverApp() {
 
   const knownIdsRef = useRef<Set<string>>(new Set());
   const [breaking, setBreaking] = useState<Discovery>();
+  const [dismissedCataclysms, setDismissedCataclysms] = useState<string[]>([]);
+  const activeCataclysm = discoveries.find(d => (d as any).cataclysm && !dismissedCataclysms.includes(d.id));
+  const cataclysms = discoveries.filter(d => (d as any).cataclysm);
 
   useEffect(() => {
     if (!breaking) return;
@@ -675,6 +678,12 @@ export default function DiscoverApp() {
         <b>{breaking.title}</b>
         <small>tap to travel there</small>
       </motion.button>}
+      {activeCataclysm && <motion.button className="cataclysmBanner" initial={{ opacity: 0, y: -18, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }} transition={{ type: 'spring', damping: 24, stiffness: 300 }} onClick={() => selectDiscovery(activeCataclysm)}>
+        <span className="cataclysmLabel">Cataclysm in progress</span>
+        <b>{activeCataclysm.title}</b>
+        <small>tap to witness it live</small>
+        <em className="cataclysmDismiss" onClick={e => { e.stopPropagation(); setDismissedCataclysms(prev => [...prev, activeCataclysm.id]); }}>dismiss</em>
+      </motion.button>}
       {geoNotice && <motion.div className="breakingToast geoNotice" initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{geoNotice}</motion.div>}
     </AnimatePresence>
 
@@ -756,6 +765,13 @@ export default function DiscoverApp() {
       <div className="overlayPanel browsePanel" onClick={e => e.stopPropagation()}>
         <button className="panelClose" aria-label="Close" onClick={() => setBrowseOpen(false)}><X size={17} /></button>
         <h3>Everything happening right now</h3>
+        {cataclysms.length > 0 && <div className="browseGroup cataclysmGroup">
+          <h4 className="cataclysmHead">Cataclysms — major events happening now<span>{cataclysms.length}</span></h4>
+          {cataclysms.map(d => <button key={d.id} className="browseItem cataclysmItem" onClick={() => { setBrowseOpen(false); selectDiscovery(d); }}>
+            <b>{d.title}</b>
+            <small><em className="cataclysmDot">● CATACLYSM</em> · {d.freshness}</small>
+          </button>)}
+        </div>}
         {favorites.length > 0 && <div className="browseGroup favGroup">
           <h4>Favorites<span>{favorites.length} saved</span></h4>
           <div className="favRow">{favorites.slice(0, 8).map(f => {

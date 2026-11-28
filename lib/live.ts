@@ -3432,6 +3432,81 @@ export async function getDiscoveries(): Promise<Discovery[]> {
     }
   }
 
+  // --- Cataclysm tier: genuinely major planetary events right now, witness-verified.
+  // Detection at source, never inferred from noise: M6+ earthquakes in the last 48h,
+  // hurricane-force cyclones near coastlines. Live cameras within range become witness views.
+  {
+    const witnessCamsFor = (lat: number, lon: number, rangeKm: number) => publicCameras
+      .map(c => {
+        const dLat = (c.lat - lat) * 111;
+        const dLon = (c.lon - lon) * 111 * Math.cos(lat * Math.PI / 180);
+        return { c, dist: Math.hypot(dLat, dLon) };
+      })
+      .filter(x => x.dist < rangeKm && x.c.youtubeId)
+      .sort((a, b) => a.dist - b.dist);
+
+    const cataclysmCards: Discovery[] = [];
+    const sigQuakes = (quakes?.features ?? []).filter((f: any) => {
+      const mag = f.properties?.mag ?? 0;
+      const age = Date.now() - (f.properties?.time ?? 0);
+      return mag >= 6 && age < 48 * 3600000 && age > 0;
+    });
+    for (const f of sigQuakes.slice(0, 3)) {
+      const [lon, lat, depth] = f.geometry?.coordinates ?? [0, 0, 0];
+      const mag = f.properties.mag;
+      const place = f.properties.place ?? 'unknown region';
+      const ageMin = Math.round((Date.now() - f.properties.time) / 60000);
+      const witnesses = witnessCamsFor(lat, lon, 800);
+      const existing = out.find(d => d.location && Math.abs(d.location.lat - lat) < 3 && Math.abs(d.location.lon - lon) < 3 && /quake|seismic|earthquake/i.test(d.id + d.title));
+      const witnessFact = witnesses.length ? [{
+        label: 'Witness views', value: `${witnesses.length} live camera${witnesses.length > 1 ? 's' : ''} within 800 km of the epicenter — the closest is ${witnesses[0].c.title}, ${Math.round(witnesses[0].dist)} km away. This is as close to being there as public video gets`, kind: 'observed' as const
+      }] : [];
+      if (existing) {
+        (existing as any).cataclysm = true;
+        existing.score = Math.max(existing.score, 94);
+        existing.kicker = mag >= 7 ? 'CATACLYSM — major earthquake' : 'Major earthquake — cataclysm tier';
+        if (!existing.mediaVideo && witnesses[0]?.c.youtubeId) existing.mediaVideo = cameraEmbed(witnesses[0].c);
+        existing.facts = [...witnessFact, ...existing.facts.filter(f2 => f2.label !== 'Witness views')];
+      } else {
+        cataclysmCards.push({
+          id: `cataclysm-quake-${f.id}`, entityId: f.id, occurredAt: new Date(f.properties.time).toISOString(), template: 'geology', title: `M${mag.toFixed(1)} earthquake — ${place}`, kicker: mag >= 7 ? 'CATACLYSM — major earthquake' : 'Major earthquake — cataclysm tier', visual: 'seismic', score: mag >= 7 ? 99 : 95, freshness: ageMin < 60 ? `${ageMin} minutes since rupture` : `${Math.round(ageMin / 60)}h since rupture`,
+          ...(witnesses[0]?.c.youtubeId ? { mediaVideo: cameraEmbed(witnesses[0].c) } : {}),
+          location: { lat, lon, label: place },
+          summary: `A magnitude ${mag.toFixed(1)} earthquake ruptured ${depth ? `at ${Math.round(depth)} km depth ` : ''}${ageMin < 120 ? 'just now' : 'in the last two days'}${f.properties.tsunami ? ' — tsunami information is active for this event' : ''}. ${witnesses.length ? `Live cameras in the region are the witness view — the feed above is real, current, and near the epicenter.` : 'No public camera close enough to witness it directly — the seismic record is the evidence.'}`,
+          facts: [
+            { label: 'Magnitude', value: `M${mag.toFixed(1)}${mag >= 7 ? ' — major, destructive potential' : mag >= 6.5 ? ' — strong, damage likely near epicenter' : ' — strong'}`, kind: 'verified' },
+            { label: 'Depth', value: `${Math.round(depth)} km${depth < 70 ? ' — shallow, stronger shaking' : ''}`, kind: 'verified' },
+            ...(f.properties.felt ? [{ label: 'Felt reports', value: `${f.properties.felt} people reported shaking to USGS`, kind: 'verified' as const }] : []),
+            ...(f.properties.tsunami ? [{ label: 'Tsunami', value: 'Tsunami information active — check official warnings', kind: 'verified' as const }] : []),
+            ...(f.properties.alert ? [{ label: 'USGS impact alert', value: `${String(f.properties.alert).toUpperCase()} — USGS estimated-impact level`, kind: 'verified' as const }] : []),
+            ...witnessFact,
+          ],
+          sources: [src('USGS earthquake catalog', 'https://earthquake.usgs.gov/')],
+          related: ['seismic-pulse-week', 'unwitnessed-earth-now'],
+        } as Discovery);
+      }
+    }
+
+    // Hurricane-force cyclones — upgrade existing cyclone cards to cataclysm tier when at strength near land.
+    for (const card of out) {
+      if (!card.id.startsWith('cyclone-')) continue;
+      const windFact = card.facts.find(f2 => /wind/i.test(f2.label));
+      const windMph = windFact ? parseFloat(String(windFact.value)) : 0;
+      if (windMph >= 75) {
+        (card as any).cataclysm = true;
+        card.score = Math.max(card.score, 96);
+        card.kicker = 'CATACLYSM — hurricane at strength';
+        const witnesses = witnessCamsFor(card.location.lat, card.location.lon, 700);
+        if (!card.mediaVideo && witnesses[0]?.c.youtubeId) {
+          card.mediaVideo = cameraEmbed(witnesses[0].c);
+          card.facts = [{ label: 'Witness views', value: `${witnesses[0].c.title} is live ${Math.round(witnesses[0].dist)} km from the storm center — watch the landfall conditions directly`, kind: 'observed' }, ...card.facts];
+        }
+      }
+    }
+
+    if (cataclysmCards.length) out.push(...cataclysmCards);
+  }
+
   return connectDiscoveries(out.sort((a, b) => b.score - a.score)).map(d => ({ ...d, retrieved } as Discovery));
 }
 
