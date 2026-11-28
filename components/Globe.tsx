@@ -88,7 +88,7 @@ function PlanetActivity({ layers }: { layers: PlanetLayers }) {
   </>;
 }
 
-function Earth({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void }) {
+function Earth({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation, onBackgroundTap }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void; onBackgroundTap?: () => void }) {
   const group = useRef<THREE.Group>(null);
   const pointerDown = useRef<{ x: number; y: number }>();
   const earth = useLoader(THREE.TextureLoader, '/textures/earth-blue-marble.jpg');
@@ -129,7 +129,8 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
   return <group ref={group}>
     <mesh
       onPointerDown={event => { const native = event.nativeEvent as PointerEvent; pointerDown.current = { x: native.clientX, y: native.clientY }; }}
-      onClick={event => { event.stopPropagation(); if (!dragged(event)) inspectPoint(event.point); }}
+      onClick={event => { event.stopPropagation(); if (!dragged(event)) onBackgroundTap?.(); }}
+      onDoubleClick={event => { event.stopPropagation(); if (!dragged(event)) inspectPoint(event.point); }}
     >
       <sphereGeometry args={[1.34, 96, 96]} />
       <meshStandardMaterial map={earth} bumpMap={bump} bumpScale={.045} roughness={.72} metalness={.02} />
@@ -257,6 +258,7 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
   >
     {discovery.mediaVideo && !active && <mesh><sphereGeometry args={[.034, 18, 18]} /><meshBasicMaterial color={color} transparent opacity={.18} /></mesh>}
     <mesh><sphereGeometry args={[.023, 18, 18]} /><meshBasicMaterial color={color} /></mesh>
+    <mesh><sphereGeometry args={[.075, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     {active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.05, .0025, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.72} /></mesh>}
   </group>;
 }
@@ -320,7 +322,7 @@ function CameraPins({ cameras, activeId, onSelect }: { cameras: PublicCamera[]; 
         if (!moved && event.instanceId != null && inactive[event.instanceId]) onSelect(inactive[event.instanceId]);
       }}
     >
-      <sphereGeometry args={[.034, 8, 8]} />
+      <sphereGeometry args={[.052, 8, 8]} />
       <meshBasicMaterial color="#74dfc8" transparent opacity={.001} depthWrite={false} />
     </instancedMesh>
     {activeCamera && <ActiveCameraPin camera={activeCamera} />}
@@ -377,7 +379,7 @@ function IntroZoom() {
   return null;
 }
 
-export default function Globe({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void }) {
+export default function Globe({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation, onBackgroundTap }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void; onBackgroundTap?: () => void }) {
   const sun = useMemo(() => {
     const point = subsolarPoint();
     return latLon(point.lat, point.lon, 5.4);
@@ -391,7 +393,7 @@ export default function Globe({ active, discoveries, investigations, cameras, sk
       <directionalLight position={[sun.x, sun.y, sun.z]} intensity={2.45} />
       <pointLight position={[-3, -2, -2]} intensity={.38} color="#5b7cff" />
       <Stars radius={80} depth={35} count={isMobile ? 1800 : 3600} factor={3.2} saturation={0} fade speed={.45} />
-      <Earth active={active} discoveries={discoveries} investigations={investigations} cameras={cameras} sky={sky} layers={layers} onSelect={onSelect} onSelectCamera={onSelectCamera} onSelectInvestigation={onSelectInvestigation} />
+      <Earth active={active} discoveries={discoveries} investigations={investigations} cameras={cameras} sky={sky} layers={layers} onSelect={onSelect} onSelectCamera={onSelectCamera} onSelectInvestigation={onSelectInvestigation} onBackgroundTap={onBackgroundTap} />
       <OrbitControls enablePan={false} enableZoom minDistance={3.25} maxDistance={8} zoomSpeed={.55} rotateSpeed={.42} enableDamping dampingFactor={.08} autoRotate={!active} autoRotateSpeed={.32} makeDefault />
     </Canvas>
     <div className="orbitalVignette" />

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Compass, Eye, Globe2, HelpCircle, LayoutGrid, Loader2, LocateFixed, Newspaper, Play, Radio, Satellite, Share2, Shuffle, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowRight, Check, Compass, Eye, Globe2, Heart, HelpCircle, LayoutGrid, Loader2, LocateFixed, Newspaper, Play, Radio, Satellite, Share2, Shuffle, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import Globe from './Globe';
 import type { Discovery, Investigation } from '@/lib/types';
 import { cameraCoverage, cameraEmbed, publicCameras, type PublicCamera } from '@/lib/cameras';
@@ -227,6 +227,18 @@ export default function DiscoverApp() {
     }
   }, []);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [favorites, setFavorites] = useState<Discovery[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try { return JSON.parse(window.localStorage.getItem('elsewhere-favorites') ?? '[]'); } catch { return []; }
+  });
+  const toggleFavorite = (d: Discovery) => {
+    setFavorites(prev => {
+      const exists = prev.some(f => f.id === d.id);
+      const next = exists ? prev.filter(f => f.id !== d.id) : [{ ...d }, ...prev].slice(0, 24);
+      try { window.localStorage.setItem('elsewhere-favorites', JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
+  };
   const [loading, setLoading] = useState(true);
   const [lens, setLens] = useState<any>();
   const [lensLoading, setLensLoading] = useState(false);
@@ -629,7 +641,7 @@ export default function DiscoverApp() {
   };
 
   return <main className={`mode-${mode} ${panelOpen ? 'panel-open' : 'panel-closed'} ${watching ? 'watching' : ''}`}>
-    <Globe active={globeFocus} discoveries={discoveries} investigations={investigations} cameras={publicCameras} sky={sky} layers={layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} />
+    <Globe active={globeFocus} discoveries={discoveries} investigations={investigations} cameras={publicCameras} sky={sky} layers={layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => setPanelOpen(false)} />
     <header className="topbar">
       <div className="brand"><Globe2 size={22} /><span>Elsewhere</span></div>
       <nav>
@@ -732,6 +744,16 @@ export default function DiscoverApp() {
       <div className="overlayPanel browsePanel" onClick={e => e.stopPropagation()}>
         <button className="panelClose" aria-label="Close" onClick={() => setBrowseOpen(false)}><X size={17} /></button>
         <h3>Everything happening right now</h3>
+        {favorites.length > 0 && <div className="browseGroup favGroup">
+          <h4>Favorites<span>{favorites.length} saved</span></h4>
+          <div className="favRow">{favorites.slice(0, 8).map(f => {
+            const live = discoveries.find(d => d.id === f.id);
+            return <button key={f.id} className="browseItem favItem" onClick={() => { setBrowseOpen(false); if (live) selectDiscovery(live); else selectDiscovery(f); }}>
+              <b>{f.title}</b>
+              <small>{live ? <em className="liveDot">● still live</em> : <em>favorited earlier</em>}</small>
+            </button>;
+          })}</div>
+        </div>}
         <p className="overlaySub">{discoveries.length} live signals, measured or observed within the last hour — grouped by what part of the planet they belong to. Best first in each group.</p>
         {(() => {
           // Live right now: only cards with a genuine live window — video, audio,
@@ -805,6 +827,7 @@ export default function DiscoverApp() {
     <AnimatePresence>
       {mode === 'discover' && active && panelOpen && <motion.aside key={active.id} className="discoveryPanel" initial={{ opacity: 0, y: 42, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 26, scale: .985 }} transition={{ type: 'spring', damping: 26, stiffness: 230 }}>
         <button className="panelClose" aria-label="Hide discovery" onClick={() => setPanelOpen(false)}><X size={17} /></button>
+        <button className={`panelFav ${favorites.some(f => f.id === active.id) ? 'faved' : ''}`} aria-label={favorites.some(f => f.id === active.id) ? 'Remove from favorites' : 'Favorite this signal'} onClick={() => toggleFavorite(active)}><Heart size={16} fill={favorites.some(f => f.id === active.id) ? 'currentColor' : 'none'} /></button>
         <div className="panelMedia">{active.visual === 'nasa-live' ?
           <LiveVideo title="NASA live video" src="https://www.youtube.com/embed/ROboUHfPUrU?rel=0&autoplay=1&mute=1&playsinline=1" autoPlay /> : active.mediaVideo ?
           <LiveVideo title={`${active.title} live video`} src={active.mediaVideo} autoPlay /> : active.mediaAudio ?
