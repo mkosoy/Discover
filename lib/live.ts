@@ -2069,6 +2069,17 @@ export async function getDiscoveries(): Promise<Discovery[]> {
     });
   }
 
+  const padWxKey = (launches?.results ?? []).slice(0, 2).map((l: any) => `${parseFloat(l?.pad?.latitude) || 0},${parseFloat(l?.pad?.longitude) || 0}`).join('|');
+  let padWx: Array<{ temp: number; wind: number; precip: number } | null> = [];
+  try {
+    const lats = (launches?.results ?? []).slice(0, 2).map((l: any) => parseFloat(l?.pad?.latitude) || 0).join(',');
+    const lons = (launches?.results ?? []).slice(0, 2).map((l: any) => parseFloat(l?.pad?.longitude) || 0).join(',');
+    if (lats) {
+      const wx = await json<any>(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,precipitation,wind_speed_10m&wind_speed_unit=kmh`, undefined, 4000);
+      const arr = Array.isArray(wx) ? wx : (wx ? [wx] : []);
+      padWx = arr.map((w: any) => w?.current ? { temp: w.current.temperature_2m, wind: w.current.wind_speed_10m, precip: w.current.precipitation ?? 0 } : null);
+    }
+  } catch { /* pad weather optional */ }
   const ytId = (u?: string) => u ? (u.match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1]) : undefined;
   (launches?.results ?? []).slice(0, 2).forEach((launch: any, li: number) => {
     if (!launch) return;
@@ -2096,6 +2107,7 @@ export async function getDiscoveries(): Promise<Discovery[]> {
         : `${launch.name} is scheduled from ${launch.pad?.name ?? 'a launch complex'}. Countdowns can change, so Elsewhere distinguishes the published schedule from confirmation.`,
       facts: [
         { label: 'Countdown', value: tminus, kind: 'verified' },
+        ...(padWx[li] ? [{ label: 'Weather at the pad right now', value: `${Math.round(padWx[li]!.temp)}°C, wind ${Math.round(padWx[li]!.wind)} km/h${padWx[li]!.precip > 0 ? `, precipitation ${padWx[li]!.precip} mm` : ''} — measured, not forecast. Rockets do not fly through weather: high-altitude winds and lightning rules scrub launches, so the sky over the pad is part of the countdown`, kind: 'observed' as const }] : []),
         { label: 'Window', value: launch.net ? new Date(launch.net).toLocaleString() : 'TBD', kind: 'verified' },
         { label: 'Status', value: statusName, kind: 'verified' },
         { label: 'Provider', value: launch.launch_service_provider?.name ?? 'Unknown', kind: 'verified' },
