@@ -4,6 +4,7 @@ import { Canvas, useFrame, useLoader } from '@react-three/fiber';
 import { Line, OrbitControls, Stars } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Discovery, Investigation } from '@/lib/types';
 import type { PublicCamera } from '@/lib/cameras';
 
@@ -35,6 +36,64 @@ function subsolarPoint(date = new Date()) {
 type FocusTarget = { id: string; location: { lat: number; lon: number }; connections?: { id: string }[] };
 type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; ageMinutes?: number };
 type PlanetLayers = { quakes: LayerPoint[]; fires: LayerPoint[]; storms: LayerPoint[]; volcanoes: LayerPoint[]; aurora?: LayerPoint[]; ships?: LayerPoint[]; military?: LayerPoint[]; wildlife?: LayerPoint[] };
+
+
+function part(geo: THREE.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
+  m.setPosition(x, y, z);
+  geo.applyMatrix4(m);
+  return geo;
+}
+function aircraftGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.CylinderGeometry(.0011, .0007, .011, 5), 0, 0, 0, Math.PI / 2)); // fuselage along z
+  parts.push(part(new THREE.ConeGeometry(.0007, .0028, 5), 0, 0, -.0069, -Math.PI / 2)); // nose
+  parts.push(part(new THREE.BoxGeometry(.013, .0005, .0028), 0, 0, .0008)); // main wings
+  parts.push(part(new THREE.BoxGeometry(.0018, .0028, .0012), 0, .0016, .0048)); // tail fin
+  parts.push(part(new THREE.BoxGeometry(.005, .0005, .0014), 0, 0, .0048)); // stabilizers
+  return mergeGeometries(parts)!;
+}
+function shipGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.0028, .0014, .009), 0, .0007, .0005)); // hull
+  parts.push(part(new THREE.CylinderGeometry(.0014, .0014, .0028, 3, 1), 0, .0007, -.0052, Math.PI / 2, 0, Math.PI)); // tapered bow
+  parts.push(part(new THREE.BoxGeometry(.0022, .0022, .0028), 0, .0024, .0028)); // superstructure aft
+  return mergeGeometries(parts)!;
+}
+function satelliteGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.0022, .0022, .0022))); // bus
+  parts.push(part(new THREE.BoxGeometry(.0075, .0004, .0024), -.0049, 0, 0)); // panel left
+  parts.push(part(new THREE.BoxGeometry(.0075, .0004, .0024), .0049, 0, 0)); // panel right
+  return mergeGeometries(parts)!;
+}
+const modelGeoCache: Record<string, THREE.BufferGeometry> = {};
+function modelGeometry(kind: string) {
+  if (!modelGeoCache[kind]) {
+    modelGeoCache[kind] = kind === 'aircraft' ? aircraftGeometry() : kind === 'ship' ? shipGeometry() : satelliteGeometry();
+  }
+  return modelGeoCache[kind];
+}
+
+function ModelLayer({ points, kind, color, altitude, scale = 1, opacity = .95 }: { points: LayerPoint[]; kind: 'aircraft' | 'ship' | 'satellite'; color: string; altitude: number; scale?: number; opacity?: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const matrices = useMemo(() => points.map(point => {
+    const pos = latLon(point.lat, point.lon, altitude);
+    const normal = pos.clone().normalize();
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    const matrix = new THREE.Matrix4().compose(pos, quat, new THREE.Vector3(scale, scale, scale));
+    return matrix;
+  }), [points, altitude, scale]);
+  useEffect(() => {
+    if (!ref.current) return;
+    matrices.forEach((matrix, index) => ref.current?.setMatrixAt(index, matrix));
+    ref.current.instanceMatrix.needsUpdate = true;
+  }, [matrices]);
+  if (!points.length) return null;
+  return <instancedMesh key={`model-${kind}-${points.length}`} ref={ref} args={[modelGeometry(kind), undefined, Math.max(1, points.length)]}>
+    <meshBasicMaterial color={color} transparent opacity={opacity} />
+  </instancedMesh>;
+}
 
 function PulseLayer({ points, color, colorFor, size, altitude = 1.368, opacity = .8, pulse = .3, scaleByMag }: { points: LayerPoint[]; color: string; colorFor?: (point: LayerPoint) => string; size: number; altitude?: number; opacity?: number; pulse?: number; scaleByMag?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -109,6 +168,8 @@ function IssMover() {
     if (!target.current) target.current = dest.clone();
     target.current.lerp(dest, .012);
     ref.current.position.copy(target.current);
+    const normal = target.current.clone().normalize();
+    ref.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
   });
   useEffect(() => {
     if (!trailRef.current) return;
@@ -122,7 +183,7 @@ function IssMover() {
   if (!pos) return null;
   return <>
     <group ref={ref}>
-      <mesh><sphereGeometry args={[.018, 12, 12]} /><meshBasicMaterial color="#cfe8ff" /></mesh>
+      <mesh geometry={modelGeometry('satellite')} scale={[2.6, 2.6, 2.6]}><meshBasicMaterial color="#dceeff" /></mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.036, .0016, 6, 32]} /><meshBasicMaterial color="#8fbfff" transparent opacity={.55} /></mesh>
     </group>
     <instancedMesh key={`iss-trail-${trail.current.length}`} ref={trailRef} args={[undefined, undefined, Math.max(1, trail.current.length)]}>
@@ -139,8 +200,8 @@ function PlanetActivity({ layers }: { layers: PlanetLayers }) {
     <PulseLayer points={layers.storms} color="#8a9dff" size={.026} altitude={1.38} opacity={.34} pulse={.16} />
     <PulseLayer points={layers.volcanoes} color="#ff4d4d" size={.016} altitude={1.372} opacity={.8} pulse={.3} />
     {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.011} altitude={1.42} opacity={.3} pulse={.14} scaleByMag /> : null}
-    {layers.ships?.length ? <PulseLayer points={layers.ships} color="#64d8ff" size={.0075} altitude={1.366} opacity={.5} pulse={.1} /> : null}
-    {layers.military?.length ? <PulseLayer points={layers.military} color="#ffcf5c" size={.0085} altitude={1.405} opacity={.6} pulse={.2} /> : null}
+    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={1} opacity={.9} /> : null}
+    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={1.15} opacity={.95} /> : null}
     {layers.wildlife?.length ? <PulseLayer points={layers.wildlife} color="#8affc1" size={.007} altitude={1.358} opacity={.55} pulse={.12} /> : null}
   </>;
 }
