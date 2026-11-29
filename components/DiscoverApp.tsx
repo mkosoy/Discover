@@ -678,7 +678,7 @@ export default function DiscoverApp() {
         <b>{breaking.title}</b>
         <small>tap to travel there</small>
       </motion.button>}
-      {activeCataclysm && <motion.button className="cataclysmBanner" initial={{ opacity: 0, y: -18, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }} transition={{ type: 'spring', damping: 24, stiffness: 300 }} onClick={() => selectDiscovery(activeCataclysm)}>
+      {activeCataclysm && <motion.button className="cataclysmBanner" initial={{ opacity: 0, y: -18, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }} transition={{ type: 'spring', damping: 24, stiffness: 300 }} onClick={() => { selectDiscovery(activeCataclysm); setDismissedCataclysms(prev => prev.includes(activeCataclysm.id) ? prev : [...prev, activeCataclysm.id]); }}>
         <span className="cataclysmLabel">Cataclysm in progress</span>
         <b>{activeCataclysm.title}</b>
         <small>tap to witness it live</small>
