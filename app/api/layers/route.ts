@@ -4,7 +4,7 @@ import { parseGdacsItems } from '@/lib/live';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; variant?: string; heading?: number };
+type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; variant?: string; heading?: number; label?: string; detail?: string };
 
 function aircraftVariant(typeCode: string): string {
   const t = (typeCode ?? '').toUpperCase();
@@ -79,21 +79,32 @@ async function buildLayers() {
   const vessels = inatVessels as any;
 
   const shipTypeByMmsi = new Map<number, number>();
+  const shipNameByMmsi = new Map<number, string>();
   for (const v of vessels ?? []) {
     if (Number.isFinite(v?.mmsi) && Number.isFinite(v?.shipType)) shipTypeByMmsi.set(v.mmsi, v.shipType);
+    if (Number.isFinite(v?.mmsi) && typeof v?.name === 'string' && v.name.trim()) shipNameByMmsi.set(v.mmsi, v.name.trim());
   }
 
   const ships: LayerPoint[] = (aisShips?.features ?? [])
     .filter((f: any) => Number.isFinite(f?.geometry?.coordinates?.[0]))
     .filter((_: any, i: number) => i % 2 === 0)
     .slice(0, 320)
-    .map((f: any) => ({
-      lat: Math.round(f.geometry.coordinates[1] * 100) / 100,
-      lon: Math.round(f.geometry.coordinates[0] * 100) / 100,
-      kind: 'ship',
-      variant: shipVariant(shipTypeByMmsi.get(f.properties?.mmsi ?? f.mmsi) ?? 0),
-      heading: Number.isFinite(f.properties?.cog) ? Math.round(f.properties.cog) : undefined,
-    }));
+    .map((f: any) => {
+      const mmsi = f.properties?.mmsi ?? f.mmsi;
+      const variant = shipVariant(shipTypeByMmsi.get(mmsi) ?? 0);
+      const name = shipNameByMmsi.get(mmsi);
+      const sog = Number.isFinite(f.properties?.sog) ? Math.round(f.properties.sog) : null;
+      const variantLabel = variant === 'passenger' ? 'Passenger ship' : variant === 'cargo' ? 'Cargo ship' : variant === 'tanker' ? 'Tanker' : variant === 'fishing' ? 'Fishing vessel' : 'Vessel';
+      return {
+        lat: Math.round(f.geometry.coordinates[1] * 100) / 100,
+        lon: Math.round(f.geometry.coordinates[0] * 100) / 100,
+        kind: 'ship',
+        variant,
+        heading: Number.isFinite(f.properties?.cog) ? Math.round(f.properties.cog) : undefined,
+        label: name ? `${name} — ${variantLabel.toLowerCase()}` : variantLabel,
+        detail: sog !== null && sog < 102 ? `making ${sog} knots` : undefined,
+      };
+    });
 
   const military: LayerPoint[] = (milAir?.ac ?? [])
     .filter((a: any) => Number.isFinite(a?.lat) && Number.isFinite(a?.lon))
@@ -105,6 +116,8 @@ async function buildLayers() {
       kind: 'military',
       variant: aircraftVariant(a.t ?? ''),
       heading: Number.isFinite(a.track) ? Math.round(a.track) : undefined,
+      label: a.t ? `${String(a.t).toUpperCase()} — military aircraft` : 'Military aircraft',
+      detail: Number.isFinite(a.alt_baro) ? `at ${Math.round(a.alt_baro * 0.3048).toLocaleString()} m` : undefined,
     }));
 
 
@@ -116,11 +129,12 @@ async function buildLayers() {
         const parts = (o.location ?? '').split(',');
         lat = parseFloat(parts[0]); lon = parseFloat(parts[1]);
       }
+      const speciesName = o.taxon?.preferred_common_name ?? o.species_guess ?? '';
       const variant = wildlifeVariant(o.taxon?.iconic_taxon_name ?? '', `${o.taxon?.preferred_common_name ?? ''} ${o.species_guess ?? ''}`);
-      return { lat, lon, variant };
+      return { lat, lon, variant, speciesName };
     })
     .filter((pt: any) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon) && Math.abs(pt.lat) <= 90 && pt.variant)
-    .map((pt: any) => ({ lat: Math.round(pt.lat * 100) / 100, lon: Math.round(pt.lon * 100) / 100, kind: 'wildlife', variant: pt.variant }));
+    .map((pt: any) => ({ lat: Math.round(pt.lat * 100) / 100, lon: Math.round(pt.lon * 100) / 100, kind: 'wildlife', variant: pt.variant, label: pt.speciesName ? `${pt.speciesName} — wild sighting` : 'Wildlife sighting', detail: 'reported on iNaturalist' }));
 
   // charismatic fauna first; cap insects so they don't dominate the layer
   const wildlifeSorted = [
@@ -142,6 +156,8 @@ async function buildLayers() {
       lon: Math.round(feature.geometry.coordinates[0] * 10) / 10,
       mag: feature.properties.mag,
       ageMinutes: Math.max(0, Math.round((Date.now() - feature.properties.time) / 60000)),
+      label: `M${feature.properties.mag?.toFixed(1)} earthquake`,
+      detail: feature.properties.place ?? undefined,
     }))
     .filter((point: LayerPoint) => Number.isFinite(point.lat) && Number.isFinite(point.lon));
 
@@ -153,21 +169,22 @@ async function buildLayers() {
     const [lon, lat] = geometry.type === 'Point' ? geometry.coordinates : geometry.coordinates?.[0]?.[0] ?? [];
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     const category = (event.categories?.[0]?.title ?? '').toLowerCase();
-    const point = { lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10, kind: category };
+    const title = event.title ?? '';
+    const point = { lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10, kind: category, label: title || (category.includes('fire') ? 'Wildfire' : 'Tropical storm'), detail: 'tracked by NASA EONET' };
     if (category.includes('fire')) fires.push(point);
     else if (category.includes('storm') || category.includes('cyclone')) storms.push(point);
   }
 
   const gdacsItems = parseGdacsItems(gdacsXml).filter((item: any) => Date.now() - new Date(item.published).getTime() < 1000 * 60 * 60 * 96);
   for (const item of gdacsItems) {
-    const point = { lat: Math.round(item.lat * 10) / 10, lon: Math.round(item.lon * 10) / 10, kind: item.eventType };
+    const point = { lat: Math.round(item.lat * 10) / 10, lon: Math.round(item.lon * 10) / 10, kind: item.eventType, label: item.title ?? item.eventType, detail: 'GDACS alert' };
     if (item.eventType === 'WF') fires.push(point);
     else if (item.eventType === 'TC' || item.eventType === 'FL' || item.eventType === 'TS') storms.push(point);
   }
 
   const volcanoes: LayerPoint[] = gdacsItems
     .filter((item: any) => item.eventType === 'VO')
-    .map((item: any) => ({ lat: Math.round(item.lat * 10) / 10, lon: Math.round(item.lon * 10) / 10, kind: 'VO' }));
+    .map((item: any) => ({ lat: Math.round(item.lat * 10) / 10, lon: Math.round(item.lon * 10) / 10, kind: 'VO', label: item.title ?? 'Volcanic unrest', detail: 'GDACS volcanic alert' }));
 
   return {
     quakes: quakePoints,

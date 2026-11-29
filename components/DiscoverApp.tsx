@@ -237,6 +237,7 @@ export default function DiscoverApp() {
     }
   }, []);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [layerObject, setLayerObject] = useState<{ kind: string; variant?: string; label: string; detail?: string; lat: number; lon: number; heading?: number } | null>(null);
   const [favorites, setFavorites] = useState<Discovery[]>(() => {
     if (typeof window === 'undefined') return [];
     try { return JSON.parse(window.localStorage.getItem('elsewhere-favorites') ?? '[]'); } catch { return []; }
@@ -679,7 +680,7 @@ export default function DiscoverApp() {
   };
 
   return <main className={`mode-${mode} ${panelOpen ? 'panel-open' : 'panel-closed'} ${watching ? 'watching' : ''}`}>
-    <Globe active={globeFocus} discoveries={layerOn('signals') ? discoveries : []} investigations={investigations} cameras={layerOn('cameras') ? publicCameras : []} sky={layerOn('aircraft') ? sky : []} layers={layers ? { ...layers, quakes: layerOn('quakes') ? layers.quakes : [], fires: layerOn('fires') ? layers.fires : [], storms: layerOn('storms') ? layers.storms : [], aurora: layerOn('aurora') ? layers.aurora : [], ships: layerOn('ships') ? layers.ships : [], military: layerOn('military') ? layers.military : [], wildlife: layerOn('wildlife') ? (layers as any).wildlife : [] } : layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => setPanelOpen(false)} />
+    <Globe active={globeFocus} discoveries={layerOn('signals') ? discoveries : []} investigations={investigations} cameras={layerOn('cameras') ? publicCameras : []} sky={layerOn('aircraft') ? sky : []} layers={layers ? { ...layers, quakes: layerOn('quakes') ? layers.quakes : [], fires: layerOn('fires') ? layers.fires : [], storms: layerOn('storms') ? layers.storms : [], aurora: layerOn('aurora') ? layers.aurora : [], ships: layerOn('ships') ? layers.ships : [], military: layerOn('military') ? layers.military : [], wildlife: layerOn('wildlife') ? (layers as any).wildlife : [] } : layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => { setPanelOpen(false); setLayerObject(null); }} onSelectLayerObject={(obj) => { setPanelOpen(false); setLayerObject(obj); }} />
     <header className="topbar">
       <div className="brand"><Globe2 size={22} /><span>Elsewhere</span></div>
       <nav>
@@ -724,6 +725,17 @@ export default function DiscoverApp() {
       <button className={layerOn('signals') ? 'on' : 'off'} onClick={() => toggleLayer('signals')} title="Toggle live signal cards"><i className="dotSignal" />signals</button>
       <button className={layerOn('cameras') ? 'on' : 'off'} onClick={() => toggleLayer('cameras')} title="Toggle cameras"><i className="dotCam" />cameras</button>
     </div>}
+      {layerObject && (
+        <div className="layerObjectChip" onClick={() => setLayerObject(null)}>
+          <div className="layerObjectChipBody">
+            <strong>{layerObject.label}</strong>
+            {layerObject.detail && <span>{layerObject.detail}</span>}
+            <em>{layerObject.kind}{layerObject.variant && layerObject.variant !== layerObject.kind ? ` · ${layerObject.variant}` : ''}{layerObject.heading !== undefined ? ` · heading ${layerObject.heading}°` : ''} · {Math.abs(layerObject.lat).toFixed(1)}°{layerObject.lat >= 0 ? 'N' : 'S'} {Math.abs(layerObject.lon).toFixed(1)}°{layerObject.lon >= 0 ? 'E' : 'W'}</em>
+          </div>
+          <button aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); setLayerObject(null); }}>✕</button>
+        </div>
+      )}
+
 
     <div className="actionDock">
       <button className="surprise" onClick={() => surprise()} disabled={loading}><Shuffle size={20} />{loading ? 'Listening…' : 'Surprise Me'}</button>

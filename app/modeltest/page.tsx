@@ -24,7 +24,7 @@ function Row({ variant, index }: { variant: string; index: number }) {
   const s = (geo as any).__normScale;
   return <group position={[col * .035 - .07, -row * .04 + .06, 0]} rotation={[.4, .6, 0]}>
     <mesh geometry={geo} scale={[s, s, s]}>
-      <meshStandardMaterial color="#cfd8e3" roughness={.6} metalness={.15} />
+      <meshStandardMaterial color={geo.getAttribute('color') ? '#ffffff' : '#cfd8e3'} vertexColors={Boolean(geo.getAttribute('color'))} roughness={.6} metalness={.15} />
     </mesh>
   </group>;
 }

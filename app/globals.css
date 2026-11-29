@@ -143,3 +143,35 @@ main.watching .heroCopy{opacity:0;transform:translateY(-8px);pointer-events:none
 .layerLegend.interactive { transition: opacity .3s ease; }
 
 @media (max-width: 760px) { .cataclysmBanner{padding:9px 16px;border-radius:14px;max-width:calc(100vw - 32px)} .cataclysmBanner b{font-size:14px} .cataclysmBanner>span:first-child{font-size:10px} }
+
+.layerObjectChip {
+  position: fixed;
+  bottom: 178px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(10, 20, 34, .88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(140, 200, 255, .28);
+  border-radius: 14px;
+  padding: 10px 14px;
+  color: #eaf4ff;
+  cursor: pointer;
+  max-width: min(420px, calc(100vw - 32px));
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .5);
+  animation: chipIn .22s ease-out;
+}
+@keyframes chipIn { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+.layerObjectChipBody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.layerObjectChipBody strong { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layerObjectChipBody span { font-size: 12px; color: #a8c4de; }
+.layerObjectChipBody em { font-size: 11px; color: #7d99b8; font-style: normal; text-transform: capitalize; }
+.layerObjectChip > button {
+  background: none; border: none; color: #7d99b8; font-size: 14px; cursor: pointer; padding: 4px; flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .layerObjectChip { bottom: 168px; }
+}

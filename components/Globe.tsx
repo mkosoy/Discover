@@ -1,6 +1,6 @@
 'use client';
 
-import { Canvas, useFrame, useLoader } from '@react-three/fiber';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Line, OrbitControls, Stars } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -34,7 +34,8 @@ function subsolarPoint(date = new Date()) {
 }
 
 type FocusTarget = { id: string; location: { lat: number; lon: number }; connections?: { id: string }[] };
-type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; ageMinutes?: number; variant?: string; heading?: number };
+type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; ageMinutes?: number; variant?: string; heading?: number; label?: string; detail?: string };
+export type LayerObjectSelection = { kind: string; variant?: string; label: string; detail?: string; lat: number; lon: number; heading?: number };
 type PlanetLayers = { quakes: LayerPoint[]; fires: LayerPoint[]; storms: LayerPoint[]; volcanoes: LayerPoint[]; aurora?: LayerPoint[]; ships?: LayerPoint[]; military?: LayerPoint[]; wildlife?: LayerPoint[] };
 
 
@@ -42,6 +43,18 @@ function part(geo: THREE.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
   m.setPosition(x, y, z);
   geo.applyMatrix4(m);
+  return geo;
+}
+function paint(geo: THREE.BufferGeometry, hex: string) {
+  const color = new THREE.Color(hex);
+  const count = geo.attributes.position.count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geo;
 }
 function aircraftGeometry() {
@@ -185,72 +198,74 @@ function fishingShipGeometry() {
 
 function wildlifeGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.BoxGeometry(.0015, .0012, .0036), 0, .0012, 0)); // long low body
-  parts.push(part(new THREE.CylinderGeometry(.00028, .00034, .0011, 4), 0, .0016, -.0019, 1.1)); // forward-slung neck
-  parts.push(part(new THREE.BoxGeometry(.00055, .0005, .0009), 0, .002, -.0026)); // small forward head
-  parts.push(part(new THREE.ConeGeometry(.00012, .0004, 4), 0, .0024, -.0024, -.4)); // ear/snout hint
-  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), -.00055, .0006, -.0012)); // legs
-  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), .00055, .0006, -.0012));
-  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), -.00055, .0006, .0012));
-  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), .00055, .0006, .0012));
-  parts.push(part(new THREE.CylinderGeometry(.0001, .00004, .001, 4), 0, .0013, .0022, Math.PI / 2 - .5)); // tail
+  parts.push(paint(part(new THREE.BoxGeometry(.0015, .0012, .0036), 0, .0012, 0), '#8a6c4c')); // tawny body
+  parts.push(paint(part(new THREE.CylinderGeometry(.00028, .00034, .0011, 4), 0, .0016, -.0019, 1.1), '#7a5e42')); // forward-slung neck
+  parts.push(paint(part(new THREE.BoxGeometry(.00055, .0005, .0009), 0, .002, -.0026), '#7a5e42')); // small forward head
+  parts.push(paint(part(new THREE.ConeGeometry(.00012, .0004, 4), 0, .0024, -.0024, -.4), '#6b5240')); // ear/snout hint
+  parts.push(paint(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), -.00055, .0006, -.0012), '#6b5240')); // legs
+  parts.push(paint(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), .00055, .0006, -.0012), '#6b5240'));
+  parts.push(paint(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), -.00055, .0006, .0012), '#6b5240'));
+  parts.push(paint(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), .00055, .0006, .0012), '#6b5240'));
+  parts.push(paint(part(new THREE.CylinderGeometry(.0001, .00004, .001, 4), 0, .0013, .0022, Math.PI / 2 - .5), '#6b5240')); // tail
   return mergeGeometries(parts)!;
 }
 function birdGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.SphereGeometry(.0009, 6, 5), 0, .001, 0)); // body
-  parts.push(part(new THREE.SphereGeometry(.00045, 5, 4), 0, .0015, -.0011)); // head
-  parts.push(part(new THREE.ConeGeometry(.00018, .0006, 4), 0, .0015, -.0017, -Math.PI / 2)); // beak
-  parts.push(part(new THREE.BoxGeometry(.0032, .0002, .0011), -.0016, .0012, .0002, 0, 0, .3)); // left wing raised
-  parts.push(part(new THREE.BoxGeometry(.0032, .0002, .0011), .0016, .0012, .0002, 0, 0, -.3)); // right wing raised
-  parts.push(part(new THREE.BoxGeometry(.0009, .00015, .0008), 0, .001, .0012)); // tail fan
+  parts.push(paint(part(new THREE.SphereGeometry(.0009, 6, 5), 0, .001, 0), '#7a5a3a')); // warm brown body
+  parts.push(paint(part(new THREE.SphereGeometry(.00045, 5, 4), 0, .0015, -.0011), '#6b4e32')); // head
+  parts.push(paint(part(new THREE.ConeGeometry(.00018, .0006, 4), 0, .0015, -.0017, -Math.PI / 2), '#e8b23c')); // beak
+  parts.push(paint(part(new THREE.BoxGeometry(.0032, .0002, .0011), -.0016, .0012, .0002, 0, 0, .3), '#a8875c')); // left wing lighter
+  parts.push(paint(part(new THREE.BoxGeometry(.0032, .0002, .0011), .0016, .0012, .0002, 0, 0, -.3), '#a8875c')); // right wing lighter
+  parts.push(paint(part(new THREE.BoxGeometry(.0009, .00015, .0008), 0, .001, .0012), '#8a6a44')); // tail fan
   return mergeGeometries(parts)!;
 }
 function marineGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.CylinderGeometry(.0008, .0004, .004, 6), 0, .001, .0002, Math.PI / 2)); // streamlined body
-  parts.push(part(new THREE.SphereGeometry(.00085, 6, 5), 0, .001, -.0016)); // head/melon
-  parts.push(part(new THREE.ConeGeometry(.00028, .0009, 4), 0, .0009, -.0028, -Math.PI / 2)); // rostrum
-  parts.push(part(new THREE.BoxGeometry(.0003, .0011, .0008), 0, .0018, -.0002, .15)); // dorsal fin
-  parts.push(part(new THREE.BoxGeometry(.0016, .0002, .0007), 0, .0009, .0026)); // fluke
-  parts.push(part(new THREE.BoxGeometry(.0007, .0002, .0005), -.0006, .0006, -.001, 0, 0, .5)); // pectoral fin
+  parts.push(paint(part(new THREE.CylinderGeometry(.0008, .0004, .004, 6), 0, .001, .0002, Math.PI / 2), '#3d5a74')); // slate blue body
+  parts.push(paint(part(new THREE.SphereGeometry(.00085, 6, 5), 0, .001, -.0016), '#46637e')); // melon
+  parts.push(paint(part(new THREE.ConeGeometry(.00028, .0009, 4), 0, .0009, -.0028, -Math.PI / 2), '#54708c')); // rostrum lighter
+  parts.push(paint(part(new THREE.BoxGeometry(.0003, .0011, .0008), 0, .0018, -.0002, .15), '#2e4658')); // dorsal fin darker
+  parts.push(paint(part(new THREE.BoxGeometry(.0016, .0002, .0007), 0, .0009, .0026), '#2e4658')); // fluke
+  parts.push(paint(part(new THREE.BoxGeometry(.0007, .0002, .0005), -.0006, .0006, -.001, 0, 0, .5), '#2e4658')); // pectoral fin
   return mergeGeometries(parts)!;
 }
 function reptileGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.BoxGeometry(.0013, .0007, .0032), 0, .0005, 0)); // low-slung body
-  parts.push(part(new THREE.BoxGeometry(.0007, .0005, .0009), 0, .0006, -.002)); // head
-  parts.push(part(new THREE.CylinderGeometry(.0004, .00008, .0024, 4), 0, .0004, .0028, Math.PI / 2)); // tapering tail
+  parts.push(paint(part(new THREE.BoxGeometry(.0013, .0007, .0032), 0, .0005, 0), '#5a7a3a')); // green low-slung body
+  parts.push(paint(part(new THREE.BoxGeometry(.0007, .0005, .0009), 0, .0006, -.002), '#4e6b32')); // head
+  parts.push(paint(part(new THREE.CylinderGeometry(.0004, .00008, .0024, 4), 0, .0004, .0028, Math.PI / 2), '#527538')); // tapering tail
   for (const [x, z] of [[-.0007, -.0011], [.0007, -.0011], [-.0007, .0011], [.0007, .0011]] as const) {
-    parts.push(part(new THREE.CylinderGeometry(.00016, .00016, .0007, 4), x, .00035, z)); // splayed legs
+    parts.push(paint(part(new THREE.CylinderGeometry(.00016, .00016, .0007, 4), x, .00035, z), '#465e2e')); // splayed legs
   }
   return mergeGeometries(parts)!;
 }
 function insectGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.SphereGeometry(.0007, 5, 4), 0, .0007, 0)); // body dome
-  parts.push(part(new THREE.SphereGeometry(.00035, 4, 4), 0, .0008, -.0008)); // head
-  parts.push(part(new THREE.BoxGeometry(.0016, .0001, .0008), -.0007, .0011, 0, 0, 0, .4)); // wing case L
-  parts.push(part(new THREE.BoxGeometry(.0016, .0001, .0008), .0007, .0011, 0, 0, 0, -.4)); // wing case R
+  parts.push(paint(part(new THREE.SphereGeometry(.0007, 5, 4), 0, .0007, 0), '#8a5a1e')); // amber body dome
+  parts.push(paint(part(new THREE.SphereGeometry(.00035, 4, 4), 0, .0008, -.0008), '#4a3010')); // head
+  parts.push(paint(part(new THREE.BoxGeometry(.0016, .0001, .0008), -.0007, .0011, 0, 0, 0, .4), '#c8963e')); // wing case L
+  parts.push(paint(part(new THREE.BoxGeometry(.0016, .0001, .0008), .0007, .0011, 0, 0, 0, -.4), '#c8963e')); // wing case R
   return mergeGeometries(parts)!;
 }
 function volcanoGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.ConeGeometry(.0035, .004, 7), 0, .002, 0)); // cone
-  parts.push(part(new THREE.CylinderGeometry(.0009, .0012, .001, 7), 0, .004, 0)); // crater lip
+  parts.push(paint(part(new THREE.ConeGeometry(.0035, .004, 7), 0, .002, 0), '#6e5138')); // basalt cone
+  parts.push(paint(part(new THREE.CylinderGeometry(.0009, .0012, .001, 7), 0, .004, 0), '#3f3226')); // dark crater lip
+  parts.push(paint(part(new THREE.CylinderGeometry(.0006, .0006, .0004, 7), 0, .0044, 0), '#ff5a1e')); // glowing lava pool
   return mergeGeometries(parts)!;
 }
 function fireGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.ConeGeometry(.0022, .0042, 5), 0, .0021, 0)); // outer flame
-  parts.push(part(new THREE.ConeGeometry(.0011, .0028, 5), 0, .0028, 0)); // inner flame
+  parts.push(paint(part(new THREE.ConeGeometry(.0022, .0042, 5), 0, .0021, 0), '#ff4d14')); // outer flame deep orange-red
+  parts.push(paint(part(new THREE.ConeGeometry(.0011, .0028, 5), 0, .0028, 0), '#ffd94a')); // inner flame hot yellow
+  parts.push(paint(part(new THREE.ConeGeometry(.0016, .0016, 5), 0, .0007, 0), '#8a2a08')); // ember base
   return mergeGeometries(parts)!;
 }
 function stormGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.TorusGeometry(.003, .0009, 4, 10), 0, .001, 0, Math.PI / 2)); // outer band
-  parts.push(part(new THREE.TorusGeometry(.0016, .0007, 4, 10), 0, .0014, 0, Math.PI / 2)); // inner band
-  parts.push(part(new THREE.SphereGeometry(.001, 5, 5), 0, .0016, 0)); // eye
+  parts.push(paint(part(new THREE.TorusGeometry(.003, .0009, 4, 10), 0, .001, 0, Math.PI / 2), '#c9d8f2')); // outer band pale cloud
+  parts.push(paint(part(new THREE.TorusGeometry(.0016, .0007, 4, 10), 0, .0014, 0, Math.PI / 2), '#eef4ff')); // inner band bright cloud
+  parts.push(paint(part(new THREE.SphereGeometry(.001, 5, 5), 0, .0016, 0), '#5a76b8')); // dark eye
   return mergeGeometries(parts)!;
 }
 
@@ -336,8 +351,10 @@ function VariantInstances({ points, variant, color, altitude, scale, opacity }: 
     ref.current.instanceMatrix.needsUpdate = true;
   }, [matrices]);
   if (!points.length) return null;
-  return <instancedMesh key={`model-${variant}-${points.length}`} ref={ref} args={[modelGeometry(variant), undefined, Math.max(1, points.length)]}>
-    <meshBasicMaterial color={color} transparent opacity={opacity} />
+  const geo = modelGeometry(variant);
+  const painted = Boolean(geo.getAttribute('color'));
+  return <instancedMesh key={`model-${variant}-${points.length}`} ref={ref} args={[geo, undefined, Math.max(1, points.length)]}>
+    <meshBasicMaterial color={painted ? '#ffffff' : color} vertexColors={painted} transparent opacity={opacity} />
   </instancedMesh>;
 }
 
@@ -360,7 +377,7 @@ function ModelLayer({ points, kind, color, altitude, scale = 1, opacity = .95, c
 function PulseLayer({ points, color, colorFor, size, altitude = 1.368, opacity = .8, pulse = .3, scaleByMag, shape = 'sphere' }: { points: LayerPoint[]; color: string; colorFor?: (point: LayerPoint) => string; size: number; altitude?: number; opacity?: number; pulse?: number; scaleByMag?: boolean; shape?: 'sphere' | 'spike' }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const matrices = useMemo(() => points.map(point => {
-    const scale = scaleByMag && point.mag ? Math.min(2.1, .5 + (point.mag - 2.4) * .38) : 1;
+    const scale = scaleByMag && point.mag ? Math.min(1.55, .45 + (point.mag - 2.4) * .3) : 1;
     const matrix = new THREE.Matrix4();
     matrix.makeScale(scale, scale, scale);
     matrix.setPosition(latLon(point.lat, point.lon, altitude));
@@ -470,18 +487,18 @@ function IssMover() {
 
 function PlanetActivity({ layers }: { layers: PlanetLayers }) {
   return <>
-    <PulseLayer points={layers.quakes} color="#ff8a5c" colorFor={quakeAgeColor} size={.0085} opacity={.62} pulse={.16} scaleByMag shape="spike" />
+    <PulseLayer points={layers.quakes} color="#ff8a5c" colorFor={quakeAgeColor} size={.0052} opacity={.6} pulse={.14} scaleByMag shape="spike" />
     <ModelLayer points={layers.fires} kind="fire" color="#ff7a3c" altitude={1.366} scale={4} />
     <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={5} opacity={.85} />
     <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={4.2} />
-    {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.02} altitude={1.42} opacity={.2} pulse={.09} scaleByMag /> : null}
+    {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.012} altitude={1.42} opacity={.22} pulse={.09} scaleByMag /> : null}
     {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={3.8} opacity={.9} colorFor={variant => variant === 'passenger' ? '#eaf6ff' : variant === 'cargo' ? '#ffc98a' : variant === 'tanker' ? '#ff9d8a' : variant === 'fishing' ? '#a8f0c8' : '#9fdcf5'} /> : null}
     {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={4.4} opacity={.95} colorFor={variant => variant === 'fighter' ? '#ffd75c' : variant === 'heli' ? '#a9e07a' : variant === 'awacs' ? '#f2f7ff' : variant === 'transport' ? '#d8c890' : '#ffcf5c'} /> : null}
     {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={4} opacity={.9} colorFor={variant => variant === 'bird' ? '#bfe8ff' : variant === 'marine' ? '#7ad4ff' : variant === 'insect' ? '#e8ffa8' : variant === 'reptile' ? '#b8e07a' : '#8affc1'} /> : null}
   </>;
 }
 
-function Earth({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation, onBackgroundTap }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void; onBackgroundTap?: () => void }) {
+function Earth({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation, onBackgroundTap, onSelectLayerObject }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void; onBackgroundTap?: () => void; onSelectLayerObject?: (obj: LayerObjectSelection) => void }) {
   const group = useRef<THREE.Group>(null);
   const pointerDown = useRef<{ x: number; y: number }>();
   const earth = useLoader(THREE.TextureLoader, '/textures/earth-blue-marble.jpg');
@@ -519,10 +536,53 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
     const native = event.nativeEvent as PointerEvent;
     return pointerDown.current ? Math.hypot(native.clientX - pointerDown.current.x, native.clientY - pointerDown.current.y) > 8 : false;
   };
+  const camera = useThree((state) => state.camera);
+  const controlsRef = useThree((state) => state.controls) as any;
+  const smartTap = (worldPoint: THREE.Vector3) => {
+    if (!group.current) { onBackgroundTap?.(); return; }
+    // convert tap into globe-local space (accounting for rotation)
+    const inverse = group.current.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const local = worldPoint.clone().applyQuaternion(inverse).normalize();
+    // gather every tappable layer object with identity
+    const candidates: { dist: number; obj: LayerObjectSelection }[] = [];
+    const consider = (pts: LayerPoint[] | undefined, kind: string) => {
+      if (!pts?.length) return;
+      for (const pt of pts) {
+        const v = latLon(pt.lat, pt.lon, 1).normalize();
+        const dist = v.distanceTo(local);
+        candidates.push({ dist, obj: { kind, variant: pt.variant, label: pt.label ?? kind, detail: pt.detail, lat: pt.lat, lon: pt.lon, heading: pt.heading } });
+      }
+    };
+    if (layers) {
+      consider(layers.ships, 'ship');
+      consider(layers.military, 'aircraft');
+      consider(layers.wildlife, 'wildlife');
+      consider(layers.quakes, 'earthquake');
+      consider(layers.fires, 'wildfire');
+      consider(layers.storms, 'storm');
+      consider(layers.volcanoes, 'volcano');
+    }
+    candidates.sort((a, b) => a.dist - b.dist);
+    // adaptive precision radius: zoomed far = generous cluster grab; zoomed close = tight pick
+    const camDist = camera.position.length();
+    const pickRadius = camDist > 3.4 ? .085 : camDist > 2.4 ? .05 : .028;
+    const hits = candidates.filter(c => c.dist < pickRadius);
+    if (!hits.length) { onBackgroundTap?.(); return; }
+    // cluster behavior: several objects under the finger while zoomed out → dive in for precision instead of guessing
+    if (hits.length >= 2 && camDist > 2.5) {
+      const diveDir = worldPoint.clone().normalize();
+      const newDist = Math.max(1.95, camDist * .55);
+      camera.position.copy(diveDir.multiplyScalar(newDist));
+      controlsRef?.update?.();
+      return;
+    }
+    const best = hits[0].obj;
+    onSelectLayerObject?.(best);
+  };
   return <group ref={group}>
     <mesh
       onPointerDown={event => { const native = event.nativeEvent as PointerEvent; pointerDown.current = { x: native.clientX, y: native.clientY }; }}
-      onClick={event => { event.stopPropagation(); if (!dragged(event)) onBackgroundTap?.(); }}
+      onClick={event => { event.stopPropagation(); if (!dragged(event)) smartTap(event.point); }}
       onDoubleClick={event => { event.stopPropagation(); if (!dragged(event)) inspectPoint(event.point); }}
     >
       <sphereGeometry args={[1.34, 96, 96]} />
@@ -668,10 +728,10 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
       if (!moved) onSelect(discovery);
     }}
   >
-    {discovery.mediaVideo && !active && <mesh><sphereGeometry args={[.034, 18, 18]} /><meshBasicMaterial color={color} transparent opacity={.18} /></mesh>}
+    {discovery.mediaVideo && !active && <mesh><sphereGeometry args={[.025, 18, 18]} /><meshBasicMaterial color={color} transparent opacity={.16} /></mesh>}
     {markerModel ? (
       <group quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize())}>
-        <mesh geometry={modelGeometry(markerModel)} scale={[markerScale, markerScale, markerScale]}><meshBasicMaterial color={color} /></mesh>
+        <mesh geometry={modelGeometry(markerModel)} scale={[markerScale, markerScale, markerScale]}><meshBasicMaterial color={modelGeometry(markerModel).getAttribute('color') ? '#ffffff' : color} vertexColors={Boolean(modelGeometry(markerModel).getAttribute('color'))} /></mesh>
       </group>
     ) : (
       <mesh><sphereGeometry args={[.023, 18, 18]} /><meshBasicMaterial color={color} /></mesh>
@@ -798,7 +858,7 @@ function IntroZoom() {
   return null;
 }
 
-export default function Globe({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation, onBackgroundTap }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void; onBackgroundTap?: () => void }) {
+export default function Globe({ active, discoveries, investigations, cameras, sky, layers, onSelect, onSelectCamera, onSelectInvestigation, onBackgroundTap, onSelectLayerObject }: { active?: FocusTarget; discoveries: Discovery[]; investigations: Investigation[]; cameras: PublicCamera[]; sky?: { lat: number; lon: number }[]; layers?: PlanetLayers; onSelect: (discovery: Discovery, point?: { lat: number; lon: number }) => void; onSelectCamera: (camera: PublicCamera) => void; onSelectInvestigation: (investigation: Investigation) => void; onBackgroundTap?: () => void; onSelectLayerObject?: (obj: LayerObjectSelection) => void }) {
   const sun = useMemo(() => {
     const point = subsolarPoint();
     return latLon(point.lat, point.lon, 5.4);
@@ -812,7 +872,7 @@ export default function Globe({ active, discoveries, investigations, cameras, sk
       <directionalLight position={[sun.x, sun.y, sun.z]} intensity={3.55} />
       <pointLight position={[-3, -2, -2]} intensity={.38} color="#5b7cff" />
       <Stars radius={80} depth={35} count={isMobile ? 1800 : 3600} factor={3.2} saturation={0} fade speed={.45} />
-      <Earth active={active} discoveries={discoveries} investigations={investigations} cameras={cameras} sky={sky} layers={layers} onSelect={onSelect} onSelectCamera={onSelectCamera} onSelectInvestigation={onSelectInvestigation} onBackgroundTap={onBackgroundTap} />
+      <Earth active={active} discoveries={discoveries} investigations={investigations} cameras={cameras} sky={sky} layers={layers} onSelect={onSelect} onSelectCamera={onSelectCamera} onSelectInvestigation={onSelectInvestigation} onBackgroundTap={onBackgroundTap} onSelectLayerObject={onSelectLayerObject} />
       <OrbitControls enablePan={false} enableZoom minDistance={1.85} maxDistance={8} zoomSpeed={.62} rotateSpeed={.42} enableDamping dampingFactor={.08} autoRotate={!active} autoRotateSpeed={.32} makeDefault />
     </Canvas>
     <div className="orbitalVignette" />
