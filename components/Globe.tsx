@@ -344,12 +344,26 @@ function instanceMatrix(lat: number, lon: number, altitude: number, scale: numbe
 
 function VariantInstances({ points, variant, color, altitude, scale, opacity }: { points: LayerPoint[]; variant: string; color: string; altitude: number; scale: number; opacity: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const matrices = useMemo(() => points.map(point => instanceMatrix(point.lat, point.lon, altitude, scale, point.heading)), [points, altitude, scale]);
-  useEffect(() => {
+  const zoomFactor = useRef(1);
+  const apply = (factor: number) => {
     if (!ref.current) return;
-    matrices.forEach((matrix, index) => ref.current?.setMatrixAt(index, matrix));
+    points.forEach((point, index) => ref.current?.setMatrixAt(index, instanceMatrix(point.lat, point.lon, altitude, scale * factor, point.heading)));
     ref.current.instanceMatrix.needsUpdate = true;
-  }, [matrices]);
+  };
+  useEffect(() => {
+    zoomFactor.current = 1;
+    apply(1);
+  }, [points, altitude, scale]);
+  // Models hold roughly constant screen size as you zoom: shrink them as the camera dives
+  // so close-ups don't turn wings and hulls into screen-filling slabs.
+  useFrame(({ camera }) => {
+    const dist = camera.position.length();
+    const factor = THREE.MathUtils.clamp(dist / 4.1, .38, 1);
+    if (Math.abs(factor - zoomFactor.current) > .06) {
+      zoomFactor.current = factor;
+      apply(factor);
+    }
+  });
   if (!points.length) return null;
   const geo = modelGeometry(variant);
   const painted = Boolean(geo.getAttribute('color'));
@@ -475,7 +489,7 @@ function IssMover() {
   if (!pos) return null;
   return <>
     <group ref={ref}>
-      <mesh geometry={modelGeometry('iss')} scale={[2.6, 2.6, 2.6]}><meshBasicMaterial color="#dceeff" /></mesh>
+      <mesh geometry={modelGeometry('iss')} scale={[1.7, 1.7, 1.7]}><meshBasicMaterial color="#dceeff" /></mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.036, .0016, 6, 32]} /><meshBasicMaterial color="#8fbfff" transparent opacity={.55} /></mesh>
     </group>
     <instancedMesh key={`iss-trail-${trail.current.length}`} ref={trailRef} args={[undefined, undefined, Math.max(1, trail.current.length)]}>
@@ -488,13 +502,13 @@ function IssMover() {
 function PlanetActivity({ layers }: { layers: PlanetLayers }) {
   return <>
     <PulseLayer points={layers.quakes} color="#ff8a5c" colorFor={quakeAgeColor} size={.0052} opacity={.6} pulse={.14} scaleByMag shape="spike" />
-    <ModelLayer points={layers.fires} kind="fire" color="#ff7a3c" altitude={1.366} scale={4} />
-    <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={5} opacity={.85} />
-    <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={4.2} />
-    {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.012} altitude={1.42} opacity={.22} pulse={.09} scaleByMag /> : null}
-    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={3.8} opacity={.9} colorFor={variant => variant === 'passenger' ? '#eaf6ff' : variant === 'cargo' ? '#ffc98a' : variant === 'tanker' ? '#ff9d8a' : variant === 'fishing' ? '#a8f0c8' : '#9fdcf5'} /> : null}
-    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={4.4} opacity={.95} colorFor={variant => variant === 'fighter' ? '#ffd75c' : variant === 'heli' ? '#a9e07a' : variant === 'awacs' ? '#f2f7ff' : variant === 'transport' ? '#d8c890' : '#ffcf5c'} /> : null}
-    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={4} opacity={.9} colorFor={variant => variant === 'bird' ? '#bfe8ff' : variant === 'marine' ? '#7ad4ff' : variant === 'insect' ? '#e8ffa8' : variant === 'reptile' ? '#b8e07a' : '#8affc1'} /> : null}
+    <ModelLayer points={layers.fires} kind="fire" color="#ff7a3c" altitude={1.366} scale={3.4} />
+    <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={4.2} opacity={.85} />
+    <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={3.6} />
+    {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.008} altitude={1.42} opacity={.17} pulse={.09} scaleByMag /> : null}
+    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={3.4} opacity={.9} colorFor={variant => variant === 'passenger' ? '#eaf6ff' : variant === 'cargo' ? '#ffc98a' : variant === 'tanker' ? '#ff9d8a' : variant === 'fishing' ? '#a8f0c8' : '#9fdcf5'} /> : null}
+    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={3.8} opacity={.95} colorFor={variant => variant === 'fighter' ? '#ffd75c' : variant === 'heli' ? '#a9e07a' : variant === 'awacs' ? '#f2f7ff' : variant === 'transport' ? '#d8c890' : '#ffcf5c'} /> : null}
+    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={3.4} opacity={.9} colorFor={variant => variant === 'bird' ? '#bfe8ff' : variant === 'marine' ? '#7ad4ff' : variant === 'insect' ? '#e8ffa8' : variant === 'reptile' ? '#b8e07a' : '#8affc1'} /> : null}
   </>;
 }
 
@@ -704,9 +718,10 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
       .normalize()
       .multiplyScalar(1.38);
   }, [discovery, slot]);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     if (!ref.current) return;
-    const s = active ? 1.25 + Math.sin(clock.elapsedTime * 4) * .12 : .65;
+    const zoomFactor = THREE.MathUtils.clamp(camera.position.length() / 4.1, .38, 1);
+    const s = (active ? 1.25 + Math.sin(clock.elapsedTime * 4) * .12 : .65) * zoomFactor;
     ref.current.scale.setScalar(s);
   });
   const isCataclysm = Boolean((discovery as any).cataclysm);
@@ -715,7 +730,7 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
     : discovery.visual === 'fire' ? 'fire'
     : /whale|hydrophone|orca/.test(discovery.id) ? 'marine'
     : null;
-  const markerScale = markerModel === 'rocket' ? 3.2 : markerModel === 'storm' ? 5.2 : markerModel === 'fire' ? 5 : 4.6;
+  const markerScale = markerModel === 'rocket' ? 2.2 : markerModel === 'storm' ? 3.6 : markerModel === 'fire' ? 3.4 : 3.2;
   const color = active ? '#8fe7ff' : isCataclysm ? '#ff3b30' : discovery.mediaVideo ? '#67e8c3' : discovery.visual === 'fire' ? '#ff9b70' : discovery.visual === 'ocean' ? '#69b7ff' : discovery.visual === 'storm' ? '#9aa8ff' : discovery.visual === 'seismic' ? '#ff7f6e' : discovery.visual === 'aurora' ? '#a5f3c8' : '#f6c96f';
   return <group
     ref={ref}
@@ -728,17 +743,17 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
       if (!moved) onSelect(discovery);
     }}
   >
-    {discovery.mediaVideo && !active && <mesh><sphereGeometry args={[.025, 18, 18]} /><meshBasicMaterial color={color} transparent opacity={.16} /></mesh>}
+    {discovery.mediaVideo && !active && <mesh><sphereGeometry args={[.016, 18, 18]} /><meshBasicMaterial color={color} transparent opacity={.11} /></mesh>}
     {markerModel ? (
       <group quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize())}>
         <mesh geometry={modelGeometry(markerModel)} scale={[markerScale, markerScale, markerScale]}><meshBasicMaterial color={modelGeometry(markerModel).getAttribute('color') ? '#ffffff' : color} vertexColors={Boolean(modelGeometry(markerModel).getAttribute('color'))} /></mesh>
       </group>
     ) : (
-      <mesh><sphereGeometry args={[.023, 18, 18]} /><meshBasicMaterial color={color} /></mesh>
+      <mesh><octahedronGeometry args={[.019, 0]} /><meshBasicMaterial color={color} /></mesh>
     )}
     <mesh><sphereGeometry args={[.075, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     {active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.05, .0025, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.72} /></mesh>}
-    {isCataclysm && !active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.062, .0035, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.6} /></mesh>}
+    {isCataclysm && !active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.042, .0024, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.6} /></mesh>}
   </group>;
 }
 
@@ -754,8 +769,8 @@ function SkyTraffic({ positions }: { positions: { lat: number; lon: number }[] }
     ref.current.instanceMatrix.needsUpdate = true;
   }, [positions]);
   return <instancedMesh key={`sky-${positions.length}`} ref={ref} args={[undefined, undefined, Math.max(1, positions.length)]}>
-    <sphereGeometry args={[.0095, 6, 6]} />
-    <meshBasicMaterial color="#ffd98a" transparent opacity={.45} />
+    <octahedronGeometry args={[.0068, 0]} />
+    <meshBasicMaterial color="#ffd98a" transparent opacity={.4} />
   </instancedMesh>;
 }
 
@@ -786,7 +801,7 @@ function CameraPins({ cameras, activeId, onSelect }: { cameras: PublicCamera[]; 
   }, [inactive]);
   return <>
     <instancedMesh key={`visual-${inactive.length}`} ref={ref} args={[undefined, undefined, Math.max(1, inactive.length)]}>
-      <sphereGeometry args={[.0125, 8, 8]} />
+      <octahedronGeometry args={[.0105, 0]} />
       <meshBasicMaterial color="#ffffff" transparent opacity={.72} />
     </instancedMesh>
     <instancedMesh
@@ -845,6 +860,24 @@ function InvestigationMarker({ investigation, active, onSelect }: { investigatio
   </group>;
 }
 
+function ZoomKeys() {
+  const camera = useThree(state => state.camera);
+  const controls = useThree(state => state.controls) as any;
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const dir = (event as CustomEvent<number>).detail;
+      const v = camera.position.clone();
+      const len = v.length();
+      const target = dir < 0 ? Math.max(2.02, len * .78) : Math.min(7.8, len * 1.3);
+      camera.position.copy(v.normalize().multiplyScalar(target));
+      controls?.update?.();
+    };
+    window.addEventListener('globe-zoom', handler);
+    return () => window.removeEventListener('globe-zoom', handler);
+  }, [camera, controls]);
+  return null;
+}
+
 function IntroZoom() {
   const done = useRef(false);
   useFrame(({ camera, clock }) => {
@@ -874,7 +907,12 @@ export default function Globe({ active, discoveries, investigations, cameras, sk
       <Stars radius={80} depth={35} count={isMobile ? 1800 : 3600} factor={3.2} saturation={0} fade speed={.45} />
       <Earth active={active} discoveries={discoveries} investigations={investigations} cameras={cameras} sky={sky} layers={layers} onSelect={onSelect} onSelectCamera={onSelectCamera} onSelectInvestigation={onSelectInvestigation} onBackgroundTap={onBackgroundTap} onSelectLayerObject={onSelectLayerObject} />
       <OrbitControls enablePan={false} enableZoom minDistance={1.85} maxDistance={8} zoomSpeed={.62} rotateSpeed={.42} enableDamping dampingFactor={.08} autoRotate={!active} autoRotateSpeed={.32} makeDefault />
+      <ZoomKeys />
     </Canvas>
+    <div className="zoomControls" aria-hidden={false}>
+      <button aria-label="Zoom in" onClick={() => window.dispatchEvent(new CustomEvent('globe-zoom', { detail: -1 }))}>+</button>
+      <button aria-label="Zoom out" onClick={() => window.dispatchEvent(new CustomEvent('globe-zoom', { detail: 1 }))}>−</button>
+    </div>
     <div className="orbitalVignette" />
   </div>;
 }

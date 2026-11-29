@@ -175,3 +175,8 @@ main.watching .heroCopy{opacity:0;transform:translateY(-8px);pointer-events:none
 @media (max-width: 640px) {
   .layerObjectChip { bottom: 168px; }
 }
+.zoomControls{position:absolute;z-index:4;left:16px;top:44%;transform:translateY(-50%);display:grid;gap:8px}
+.zoomControls button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(5,12,26,.62);backdrop-filter:blur(14px);color:#dcecff;font-size:22px;line-height:1;display:grid;place-items:center}
+.zoomControls button:active{background:rgba(143,231,255,.22)}
+@media(max-width:760px){.zoomControls{right:auto;left:12px;top:42%;transform:none}.zoomControls button{width:40px;height:40px}}
+@media(max-width:760px){.panel-open .zoomControls{display:none}}
