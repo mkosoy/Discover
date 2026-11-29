@@ -227,13 +227,13 @@ function IssMover() {
 function PlanetActivity({ layers }: { layers: PlanetLayers }) {
   return <>
     <PulseLayer points={layers.quakes} color="#ff8a5c" colorFor={quakeAgeColor} size={.012} opacity={.66} pulse={.18} scaleByMag />
-    <ModelLayer points={layers.fires} kind="fire" color="#ff7a3c" altitude={1.366} scale={1.3} />
-    <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={1.5} opacity={.85} />
-    <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={1.4} />
+    <ModelLayer points={layers.fires} kind="fire" color="#ff7a3c" altitude={1.366} scale={2.6} />
+    <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={3.2} opacity={.85} />
+    <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={2.8} />
     {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.011} altitude={1.42} opacity={.3} pulse={.14} scaleByMag /> : null}
-    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={1} opacity={.9} /> : null}
-    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={1.15} opacity={.95} /> : null}
-    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={1.1} opacity={.9} /> : null}
+    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={2.2} opacity={.9} /> : null}
+    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={2.6} opacity={.95} /> : null}
+    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={2.4} opacity={.9} /> : null}
   </>;
 }
 
