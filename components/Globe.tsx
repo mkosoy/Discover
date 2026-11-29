@@ -215,6 +215,17 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
       return <Marker key={d.id} discovery={d} slot={slot} active={active?.id === d.id} onSelect={onSelect} />;
     })}
     {Boolean(sky?.length) && <SkyTraffic positions={sky!} />}
+    {discoveries
+      .filter(discovery => discovery.id.startsWith('launch-') && discovery.location)
+      .map(discovery => (
+        <group key={`beacon-${discovery.id}`} position={latLon(discovery.location!.lat, discovery.location!.lon, 1.03)}>
+          <pointLight color="#ffb347" intensity={1.6} distance={.5} />
+          <mesh>
+            <sphereGeometry args={[.016, 10, 10]} />
+            <meshBasicMaterial color="#ffc25e" />
+          </mesh>
+        </group>
+      ))}
     <IssMover />
     <CameraPins cameras={cameras.filter(camera => !discoveries.some(discovery => camera.youtubeId ? discovery.mediaVideo?.includes(camera.youtubeId) : false))} activeId={active?.id?.startsWith('camera-pin-') ? active.id.slice(11) : undefined} onSelect={onSelectCamera} />
     {investigations.map(i => <InvestigationMarker key={i.id} investigation={i} active={active?.id === i.id} onSelect={onSelectInvestigation} />)}
