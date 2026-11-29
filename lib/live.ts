@@ -3407,10 +3407,12 @@ export async function getDiscoveries(): Promise<Discovery[]> {
       // Proper nouns from the original casing — capitalized multi-letter words
       // (francisco, kilauea, vancouver). A single proper-name overlap with a
       // headline is strong evidence of coverage; generic words never suffice alone.
+      const geoGeneric = new Set(['atlantic', 'pacific', 'southern', 'northern', 'indian', 'arctic', 'antarctic', 'eastern', 'western', 'central', 'america', 'american', 'north', 'south', 'east', 'west', 'california']);
       const properNouns = new Set(
         `${card.title} ${card.location?.label ?? ''}`.split(/[^A-Za-z]+/)
           .filter((w, i) => w.length >= 6 && /^[A-Z]/.test(w) && i > 0)
           .map(w => w.toLowerCase())
+          .filter(w => !geoGeneric.has(w))
       );
       let inNews = false;
       for (const hs of headlineSets) {
@@ -3418,7 +3420,7 @@ export async function getDiscoveries(): Promise<Discovery[]> {
         let properHit = false;
         for (const w of cardWords) if (hs.has(w)) overlap++;
         for (const p of properNouns) if (hs.has(p)) { properHit = true; break; }
-        if (overlap >= 2 || properHit) { inNews = true; break; }
+        if (overlap >= 2 || (properHit && overlap >= 1)) { inNews = true; break; }
       }
       (card as any).inNews = inNews;
     }
