@@ -257,9 +257,6 @@ export default function DiscoverApp() {
     const [geoNotice, setGeoNotice] = useState<string | undefined>(undefined);
   const [copied, setCopied] = useState(false);
   const [initialHash] = useState(() => typeof window === 'undefined' ? '' : decodeURIComponent(new URLSearchParams(window.location.search).get('d') || window.location.hash.replace(/^#/, '')));
-  // Popups must never hijack a true shared link (the ?d= query param), but app-generated
-  // hash fragments left over from ordinary browsing must not suppress them either.
-  const [arrivedViaShare] = useState(() => typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('d')));
   const activeRef = useRef<Discovery>();
   const recentSurprisesRef = useRef<string[]>([]);
   const [memoryNote, setMemoryNote] = useState<{ count: number; highlight: string; since: string }>();
@@ -291,9 +288,18 @@ export default function DiscoverApp() {
   const [dismissedCataclysms, setDismissedCataclysms] = useState<string[]>([]);
   const activeCataclysm = discoveries.find(d => (d as any).cataclysm && !dismissedCataclysms.includes(d.id));
 
+  // Cataclysms already in the feed at first load are context, not breaking news: when the
+  // visitor arrived through any shared or restored link, those must not hijack the linked card.
+  // A cataclysm that ARRIVES mid-session is genuinely breaking and pops regardless.
+  const loadTimeCataclysms = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (loadTimeCataclysms.current === null && discoveries.length) {
+      loadTimeCataclysms.current = new Set(discoveries.filter(d => (d as any).cataclysm).map(d => d.id));
+    }
+  }, [discoveries]);
   useEffect(() => {
     if (!activeCataclysm) return;
-    if (arrivedViaShare) return;
+    if (initialHash && loadTimeCataclysms.current?.has(activeCataclysm.id)) return;
     try {
       const seen: string[] = JSON.parse(localStorage.getItem('elsewhere-cataclysms-seen') ?? '[]');
       if (seen.includes(activeCataclysm.id)) return;
