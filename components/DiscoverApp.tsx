@@ -288,9 +288,11 @@ export default function DiscoverApp() {
   const [dismissedCataclysms, setDismissedCataclysms] = useState<string[]>([]);
   const activeCataclysm = discoveries.find(d => (d as any).cataclysm && !dismissedCataclysms.includes(d.id));
 
+  const hashPopupGuard = useRef<string | null>(null);
+  useEffect(() => { hashPopupGuard.current = initialHash || null; }, [initialHash]);
   useEffect(() => {
     if (!activeCataclysm) return;
-    if (initialHash) return;
+    if (hashPopupGuard.current) { hashPopupGuard.current = null; return; }
     try {
       const seen: string[] = JSON.parse(localStorage.getItem('elsewhere-cataclysms-seen') ?? '[]');
       if (seen.includes(activeCataclysm.id)) return;
