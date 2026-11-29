@@ -243,8 +243,8 @@ function insectGeometry() {
   const parts: THREE.BufferGeometry[] = [];
   parts.push(paint(part(new THREE.SphereGeometry(.0007, 5, 4), 0, .0007, 0), '#8a5a1e')); // amber body dome
   parts.push(paint(part(new THREE.SphereGeometry(.00035, 4, 4), 0, .0008, -.0008), '#4a3010')); // head
-  parts.push(paint(part(new THREE.BoxGeometry(.0016, .0001, .0008), -.0007, .0011, 0, 0, 0, .4), '#c8963e')); // wing case L
-  parts.push(paint(part(new THREE.BoxGeometry(.0016, .0001, .0008), .0007, .0011, 0, 0, 0, -.4), '#c8963e')); // wing case R
+  parts.push(paint(part(new THREE.BoxGeometry(.0011, .0001, .00045), -.00062, .001, 0, 0, 0, .3), '#e8c87e')); // wing L narrow pale
+  parts.push(paint(part(new THREE.BoxGeometry(.0011, .0001, .00045), .00062, .001, 0, 0, 0, -.3), '#e8c87e')); // wing R narrow pale
   return mergeGeometries(parts)!;
 }
 function volcanoGeometry() {
@@ -256,8 +256,8 @@ function volcanoGeometry() {
 }
 function fireGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(paint(part(new THREE.ConeGeometry(.0022, .0042, 5), 0, .0021, 0), '#ff4d14')); // outer flame deep orange-red
-  parts.push(paint(part(new THREE.ConeGeometry(.0011, .0028, 5), 0, .0028, 0), '#ffd94a')); // inner flame hot yellow
+  parts.push(paint(part(new THREE.ConeGeometry(.0022, .003, 5), 0, .0015, 0), '#ff4d14')); // outer flame deep orange-red
+  parts.push(paint(part(new THREE.ConeGeometry(.001, .004, 5), 0, .0025, 0), '#ffd94a')); // inner flame hot yellow — tip emerges above the red
   parts.push(paint(part(new THREE.ConeGeometry(.0016, .0016, 5), 0, .0007, 0), '#8a2a08')); // ember base
   return mergeGeometries(parts)!;
 }
