@@ -254,6 +254,23 @@ function stormGeometry() {
   return mergeGeometries(parts)!;
 }
 
+
+function rocketGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.CylinderGeometry(.0009, .0009, .007, 7), 0, .004, 0)); // slender body
+  parts.push(part(new THREE.ConeGeometry(.0009, .0026, 7), 0, .0088, 0)); // nose cone
+  parts.push(part(new THREE.CylinderGeometry(.0011, .0013, .0014, 7), 0, .0007, 0)); // engine skirt
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    const fin = new THREE.BoxGeometry(.00018, .0018, .0012);
+    const m = new THREE.Matrix4().makeRotationY(angle);
+    fin.applyMatrix4(m);
+    const x = Math.sin(angle) * .0011;
+    const z = Math.cos(angle) * .0011;
+    parts.push(part(fin, x, .001, z));
+  }
+  return mergeGeometries(parts)!;
+}
+
 const modelGeoCache: Record<string, THREE.BufferGeometry> = {};
 export function modelGeometry(kind: string) {
   if (!modelGeoCache[kind]) {
@@ -277,6 +294,7 @@ export function modelGeometry(kind: string) {
       kind === 'fire' ? fireGeometry() :
       kind === 'storm' ? stormGeometry() :
       kind === 'iss' ? issGeometry() :
+      kind === 'rocket' ? rocketGeometry() :
       satelliteGeometry();
   }
   return modelGeoCache[kind];
@@ -632,6 +650,12 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
     ref.current.scale.setScalar(s);
   });
   const isCataclysm = Boolean((discovery as any).cataclysm);
+  const markerModel = discovery.id.startsWith('launch-') ? 'rocket'
+    : discovery.visual === 'storm' ? 'storm'
+    : discovery.visual === 'fire' ? 'fire'
+    : /whale|hydrophone|orca/.test(discovery.id) ? 'marine'
+    : null;
+  const markerScale = markerModel === 'rocket' ? 3.2 : markerModel === 'storm' ? 5.2 : markerModel === 'fire' ? 5 : 4.6;
   const color = active ? '#8fe7ff' : isCataclysm ? '#ff3b30' : discovery.mediaVideo ? '#67e8c3' : discovery.visual === 'fire' ? '#ff9b70' : discovery.visual === 'ocean' ? '#69b7ff' : discovery.visual === 'storm' ? '#9aa8ff' : discovery.visual === 'seismic' ? '#ff7f6e' : discovery.visual === 'aurora' ? '#a5f3c8' : '#f6c96f';
   return <group
     ref={ref}
@@ -645,7 +669,13 @@ function Marker({ discovery, slot = 0, active, onSelect }: { discovery: Discover
     }}
   >
     {discovery.mediaVideo && !active && <mesh><sphereGeometry args={[.034, 18, 18]} /><meshBasicMaterial color={color} transparent opacity={.18} /></mesh>}
-    <mesh><sphereGeometry args={[.023, 18, 18]} /><meshBasicMaterial color={color} /></mesh>
+    {markerModel ? (
+      <group quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize())}>
+        <mesh geometry={modelGeometry(markerModel)} scale={[markerScale, markerScale, markerScale]}><meshBasicMaterial color={color} /></mesh>
+      </group>
+    ) : (
+      <mesh><sphereGeometry args={[.023, 18, 18]} /><meshBasicMaterial color={color} /></mesh>
+    )}
     <mesh><sphereGeometry args={[.075, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     {active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.05, .0025, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.72} /></mesh>}
     {isCataclysm && !active && <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.062, .0035, 8, 48]} /><meshBasicMaterial color={color} transparent opacity={.6} /></mesh>}
