@@ -35,13 +35,14 @@ async function fetchText(url: string, timeoutMs = 6000): Promise<string | null> 
 let cache: { at: number; data: any } = { at: 0, data: null };
 
 async function buildLayers() {
-  const [quakes, eonet, gdacsXml, ovation, aisShips, milAir] = await Promise.all([
+  const [quakes, eonet, gdacsXml, ovation, aisShips, milAir, inat] = await Promise.all([
     fetchJson<any>('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson'),
     fetchJson<any>('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=40'),
     fetchText('https://www.gdacs.org/xml/rss.xml'),
     fetchJson<any>('https://services.swpc.noaa.gov/json/ovation_aurora_latest.json', 8000),
     fetchJson<any>('https://meri.digitraffic.fi/api/ais/v1/locations', 9000),
     fetchJson<any>('https://api.adsb.lol/v2/mil', 8000),
+    fetchJson<any>('https://api.inaturalist.org/v1/observations?order=desc&order_by=created_at&per_page=200&has%5B%5D=geo', 8000),
   ]);
 
   const ships: LayerPoint[] = (aisShips?.features ?? [])
@@ -55,6 +56,17 @@ async function buildLayers() {
     .filter((_: any, i: number) => i % 2 === 0)
     .slice(0, 200)
     .map((a: any) => ({ lat: Math.round(a.lat * 100) / 100, lon: Math.round(a.lon * 100) / 100, kind: 'military' }));
+
+
+  const wildlife: LayerPoint[] = (inat?.results ?? [])
+    .map((o: any) => {
+      if (o.geojson?.coordinates) return { lat: o.geojson.coordinates[1], lon: o.geojson.coordinates[0] };
+      const parts = (o.location ?? '').split(',');
+      return { lat: parseFloat(parts[0]), lon: parseFloat(parts[1]) };
+    })
+    .filter((pt: any) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon) && Math.abs(pt.lat) <= 90)
+    .slice(0, 140)
+    .map((pt: any) => ({ lat: Math.round(pt.lat * 100) / 100, lon: Math.round(pt.lon * 100) / 100, kind: 'wildlife' }));
 
   const auroraCoords: number[][] = ovation?.coordinates ?? [];
   const auroraStride = Math.max(1, Math.ceil(auroraCoords.length / 2600));
@@ -103,6 +115,7 @@ async function buildLayers() {
     aurora,
     ships,
     military,
+    wildlife,
     auroraForecastTime: ovation?.['Forecast Time'],
     updatedAt: new Date().toISOString(),
   };
@@ -116,7 +129,7 @@ export async function GET() {
       cache = { at: now, data };
     }
   }
-  return NextResponse.json(cache.data ?? { quakes: [], fires: [], storms: [], volcanoes: [], aurora: [], ships: [], military: [] }, {
+  return NextResponse.json(cache.data ?? { quakes: [], fires: [], storms: [], volcanoes: [], aurora: [], ships: [], military: [], wildlife: [] }, {
     headers: { 'Cache-Control': 'public, max-age=240' },
   });
 }

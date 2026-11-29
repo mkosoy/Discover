@@ -34,7 +34,7 @@ function subsolarPoint(date = new Date()) {
 
 type FocusTarget = { id: string; location: { lat: number; lon: number }; connections?: { id: string }[] };
 type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; ageMinutes?: number };
-type PlanetLayers = { quakes: LayerPoint[]; fires: LayerPoint[]; storms: LayerPoint[]; volcanoes: LayerPoint[]; aurora?: LayerPoint[]; ships?: LayerPoint[]; military?: LayerPoint[] };
+type PlanetLayers = { quakes: LayerPoint[]; fires: LayerPoint[]; storms: LayerPoint[]; volcanoes: LayerPoint[]; aurora?: LayerPoint[]; ships?: LayerPoint[]; military?: LayerPoint[]; wildlife?: LayerPoint[] };
 
 function PulseLayer({ points, color, colorFor, size, altitude = 1.368, opacity = .8, pulse = .3, scaleByMag }: { points: LayerPoint[]; color: string; colorFor?: (point: LayerPoint) => string; size: number; altitude?: number; opacity?: number; pulse?: number; scaleByMag?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -141,6 +141,7 @@ function PlanetActivity({ layers }: { layers: PlanetLayers }) {
     {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.011} altitude={1.42} opacity={.3} pulse={.14} scaleByMag /> : null}
     {layers.ships?.length ? <PulseLayer points={layers.ships} color="#64d8ff" size={.0075} altitude={1.366} opacity={.5} pulse={.1} /> : null}
     {layers.military?.length ? <PulseLayer points={layers.military} color="#ffcf5c" size={.0085} altitude={1.405} opacity={.6} pulse={.2} /> : null}
+    {layers.wildlife?.length ? <PulseLayer points={layers.wildlife} color="#8affc1" size={.007} altitude={1.358} opacity={.55} pulse={.12} /> : null}
   </>;
 }
 

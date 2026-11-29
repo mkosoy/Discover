@@ -654,7 +654,7 @@ export default function DiscoverApp() {
   };
 
   return <main className={`mode-${mode} ${panelOpen ? 'panel-open' : 'panel-closed'} ${watching ? 'watching' : ''}`}>
-    <Globe active={globeFocus} discoveries={layerOn('signals') ? discoveries : []} investigations={investigations} cameras={layerOn('cameras') ? publicCameras : []} sky={layerOn('aircraft') ? sky : []} layers={layers ? { ...layers, quakes: layerOn('quakes') ? layers.quakes : [], fires: layerOn('fires') ? layers.fires : [], storms: layerOn('storms') ? layers.storms : [], aurora: layerOn('aurora') ? layers.aurora : [], ships: layerOn('ships') ? layers.ships : [], military: layerOn('military') ? layers.military : [] } : layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => setPanelOpen(false)} />
+    <Globe active={globeFocus} discoveries={layerOn('signals') ? discoveries : []} investigations={investigations} cameras={layerOn('cameras') ? publicCameras : []} sky={layerOn('aircraft') ? sky : []} layers={layers ? { ...layers, quakes: layerOn('quakes') ? layers.quakes : [], fires: layerOn('fires') ? layers.fires : [], storms: layerOn('storms') ? layers.storms : [], aurora: layerOn('aurora') ? layers.aurora : [], ships: layerOn('ships') ? layers.ships : [], military: layerOn('military') ? layers.military : [], wildlife: layerOn('wildlife') ? (layers as any).wildlife : [] } : layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => setPanelOpen(false)} />
     <header className="topbar">
       <div className="brand"><Globe2 size={22} /><span>Elsewhere</span></div>
       <nav>
@@ -695,6 +695,7 @@ export default function DiscoverApp() {
       <button className={layerOn('aircraft') ? 'on' : 'off'} onClick={() => toggleLayer('aircraft')} title="Toggle aircraft"><i className="dotSky" />aircraft</button>
       {layers.ships?.length > 0 && <button className={layerOn('ships') ? 'on' : 'off'} onClick={() => toggleLayer('ships')} title="Toggle ships"><i className="dotShip" />ships</button>}
       {layers.military?.length > 0 && <button className={layerOn('military') ? 'on' : 'off'} onClick={() => toggleLayer('military')} title="Toggle military aircraft"><i className="dotMil" />military</button>}
+      {(layers as any).wildlife?.length > 0 && <button className={layerOn('wildlife') ? 'on' : 'off'} onClick={() => toggleLayer('wildlife')} title="Recent wildlife sightings reported by naturalists (iNaturalist)"><i className="dotWildlife" />wildlife</button>}
       <button className={layerOn('signals') ? 'on' : 'off'} onClick={() => toggleLayer('signals')} title="Toggle live signal cards"><i className="dotSignal" />signals</button>
       <button className={layerOn('cameras') ? 'on' : 'off'} onClick={() => toggleLayer('cameras')} title="Toggle cameras"><i className="dotCam" />cameras</button>
     </div>}
