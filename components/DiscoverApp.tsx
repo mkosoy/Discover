@@ -237,7 +237,7 @@ export default function DiscoverApp() {
     }
   }, []);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [layerObject, setLayerObject] = useState<{ kind: string; variant?: string; label: string; detail?: string; lat: number; lon: number; heading?: number } | null>(null);
+  const [layerObject, setLayerObject] = useState<{ kind: string; variant?: string; label: string; detail?: string; lat: number; lon: number; heading?: number; discoveryId?: string; cameraId?: string; investigationId?: string } | null>(null);
   const [favorites, setFavorites] = useState<Discovery[]>(() => {
     if (typeof window === 'undefined') return [];
     try { return JSON.parse(window.localStorage.getItem('elsewhere-favorites') ?? '[]'); } catch { return []; }
@@ -690,7 +690,22 @@ export default function DiscoverApp() {
   };
 
   return <main className={`mode-${mode} ${panelOpen ? 'panel-open' : 'panel-closed'} ${watching ? 'watching' : ''}`}>
-    <Globe active={globeFocus} discoveries={layerOn('signals') ? discoveries : []} investigations={investigations} cameras={layerOn('cameras') ? publicCameras : []} sky={layerOn('aircraft') ? sky : []} layers={layers ? { ...layers, quakes: layerOn('quakes') ? layers.quakes : [], fires: layerOn('fires') ? layers.fires : [], storms: layerOn('storms') ? layers.storms : [], aurora: layerOn('aurora') ? layers.aurora : [], ships: layerOn('ships') ? layers.ships : [], military: layerOn('military') ? layers.military : [], wildlife: layerOn('wildlife') ? (layers as any).wildlife : [] } : layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => { setPanelOpen(false); setLayerObject(null); }} onSelectLayerObject={(obj) => { setPanelOpen(false); setLayerObject(obj); }} />
+    <Globe active={globeFocus} discoveries={layerOn('signals') ? discoveries : []} investigations={investigations} cameras={layerOn('cameras') ? publicCameras : []} sky={layerOn('aircraft') ? sky : []} layers={layers ? { ...layers, quakes: layerOn('quakes') ? layers.quakes : [], fires: layerOn('fires') ? layers.fires : [], storms: layerOn('storms') ? layers.storms : [], aurora: layerOn('aurora') ? layers.aurora : [], ships: layerOn('ships') ? layers.ships : [], military: layerOn('military') ? layers.military : [], wildlife: layerOn('wildlife') ? (layers as any).wildlife : [] } : layers} onSelect={selectDiscovery} onSelectCamera={selectCamera} onSelectInvestigation={selectInvestigation} onBackgroundTap={() => { setPanelOpen(false); setLayerObject(null); }} onSelectLayerObject={(obj) => {
+      setPanelOpen(false);
+      // Natural events often have a full card in the feed — link the preview to it so
+      // one more tap opens the complete picture.
+      if (!obj.discoveryId && !obj.cameraId && !obj.investigationId) {
+        const prefixes: Record<string, string[]> = { earthquake: ['quake-', 'cataclysm-quake-', 'felt-'], wildfire: ['eonet-', 'gdacs-'], storm: ['cyclone-', 'nws-alert-'] };
+        const candidates = prefixes[obj.kind];
+        if (candidates) {
+          const match = discoveries
+            .filter(d => candidates.some(px => d.id.startsWith(px)) && angularDistance(obj.lat, obj.lon, d.location.lat, d.location.lon) < 1.6)
+            .sort((a, b) => angularDistance(obj.lat, obj.lon, a.location.lat, a.location.lon) - angularDistance(obj.lat, obj.lon, b.location.lat, b.location.lon))[0];
+          if (match) obj = { ...obj, discoveryId: match.id };
+        }
+      }
+      setLayerObject(obj);
+    }} />
     <header className="topbar">
       <div className="brand"><Globe2 size={22} /><span>Elsewhere</span></div>
       <nav>
@@ -735,16 +750,30 @@ export default function DiscoverApp() {
       <button className={layerOn('signals') ? 'on' : 'off'} onClick={() => toggleLayer('signals')} title="Toggle live signal cards"><i className="dotSignal" />signals</button>
       <button className={layerOn('cameras') ? 'on' : 'off'} onClick={() => toggleLayer('cameras')} title="Toggle cameras"><i className="dotCam" />cameras</button>
     </div>}
-      {layerObject && (
-        <div className="layerObjectChip" onClick={() => setLayerObject(null)}>
-          <div className="layerObjectChipBody">
-            <strong>{layerObject.label}</strong>
-            {layerObject.detail && <span>{layerObject.detail}</span>}
-            <em>{layerObject.kind}{layerObject.variant && layerObject.variant !== layerObject.kind ? ` · ${layerObject.variant}` : ''}{layerObject.heading !== undefined ? ` · heading ${layerObject.heading}°` : ''} · {Math.abs(layerObject.lat).toFixed(1)}°{layerObject.lat >= 0 ? 'N' : 'S'} {Math.abs(layerObject.lon).toFixed(1)}°{layerObject.lon >= 0 ? 'E' : 'W'}</em>
+      {layerObject && (() => {
+        const expandDiscovery = layerObject.discoveryId ? discoveries.find(d => d.id === layerObject.discoveryId) : undefined;
+        const expandCamera = layerObject.cameraId ? publicCameras.find(c => c.id === layerObject.cameraId) : undefined;
+        const expandInvestigation = layerObject.investigationId ? investigations.find(i => i.id === layerObject.investigationId) : undefined;
+        const expandable = Boolean(expandDiscovery || expandCamera || expandInvestigation);
+        const expand = () => {
+          setLayerObject(null);
+          if (expandDiscovery) selectDiscovery(expandDiscovery);
+          else if (expandCamera) selectCamera(expandCamera);
+          else if (expandInvestigation) selectInvestigation(expandInvestigation);
+        };
+        return (
+          <div className={`layerObjectChip ${expandable ? 'expandable' : ''}`} onClick={() => { if (expandable) expand(); }}>
+            <div className="layerObjectChipBody">
+              <strong>{layerObject.label}</strong>
+              {layerObject.detail && <span>{layerObject.detail}</span>}
+              <em>{layerObject.kind}{layerObject.variant && layerObject.variant !== layerObject.kind ? ` · ${layerObject.variant}` : ''}{layerObject.heading !== undefined ? ` · heading ${layerObject.heading}°` : ''} · {Math.abs(layerObject.lat).toFixed(1)}°{layerObject.lat >= 0 ? 'N' : 'S'} {Math.abs(layerObject.lon).toFixed(1)}°{layerObject.lon >= 0 ? 'E' : 'W'}</em>
+              {expandable && <em className="chipExpandHint">Tap for the full picture →</em>}
+            </div>
+            {expandable && <button className="chipOpen" aria-label="Open full view" onClick={(e) => { e.stopPropagation(); expand(); }}>Open</button>}
+            <button aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); setLayerObject(null); }}>✕</button>
           </div>
-          <button aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); setLayerObject(null); }}>✕</button>
-        </div>
-      )}
+        );
+      })()}
 
 
     <div className="actionDock">

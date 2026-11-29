@@ -35,7 +35,7 @@ function subsolarPoint(date = new Date()) {
 
 type FocusTarget = { id: string; location: { lat: number; lon: number }; connections?: { id: string }[] };
 type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; ageMinutes?: number; variant?: string; heading?: number; label?: string; detail?: string };
-export type LayerObjectSelection = { kind: string; variant?: string; label: string; detail?: string; lat: number; lon: number; heading?: number };
+export type LayerObjectSelection = { kind: string; variant?: string; label: string; detail?: string; lat: number; lon: number; heading?: number; discoveryId?: string; cameraId?: string; investigationId?: string };
 type PlanetLayers = { quakes: LayerPoint[]; fires: LayerPoint[]; storms: LayerPoint[]; volcanoes: LayerPoint[]; aurora?: LayerPoint[]; ships?: LayerPoint[]; military?: LayerPoint[]; wildlife?: LayerPoint[] };
 
 
@@ -576,19 +576,42 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
       consider(layers.storms, 'storm');
       consider(layers.volcanoes, 'volcano');
     }
+    // Signal cards, cameras and investigations are first-class tappable objects too:
+    // a tap near any of them must resolve to its identity, never fall through to empty earth.
+    for (const d of discoveries) {
+      if (!d.location) continue;
+      const v = latLon(d.location.lat, d.location.lon, 1).normalize();
+      candidates.push({ dist: v.distanceTo(local), obj: { kind: 'signal', label: d.title, detail: d.location.label, lat: d.location.lat, lon: d.location.lon, discoveryId: d.id } });
+    }
+    for (const c of cameras) {
+      const v = latLon(c.lat, c.lon, 1).normalize();
+      candidates.push({ dist: v.distanceTo(local), obj: { kind: 'camera', label: c.title, detail: c.place, lat: c.lat, lon: c.lon, cameraId: c.id } });
+    }
+    for (const i of investigations) {
+      if (!i.location) continue;
+      const v = latLon(i.location.lat, i.location.lon, 1).normalize();
+      candidates.push({ dist: v.distanceTo(local), obj: { kind: 'investigation', label: i.title, detail: i.location.label, lat: i.location.lat, lon: i.location.lon, investigationId: i.id } });
+    }
     candidates.sort((a, b) => a.dist - b.dist);
     // adaptive precision radius: zoomed far = generous cluster grab; zoomed close = tight pick
     const camDist = camera.position.length();
     const pickRadius = camDist > 3.4 ? .085 : camDist > 2.4 ? .05 : .028;
     const hits = candidates.filter(c => c.dist < pickRadius);
     if (!hits.length) { onBackgroundTap?.(); return; }
-    // cluster behavior: several objects under the finger while zoomed out → dive in for precision instead of guessing
+    // cluster behavior: several objects at similar distance under the finger while zoomed out
+    // means the tap is ambiguous — dive in for precision instead of guessing. But when one
+    // object is clearly the closest, it is what the user meant; select it even in a crowd.
     if (hits.length >= 2 && camDist > 2.5) {
-      const diveDir = worldPoint.clone().normalize();
-      const newDist = Math.max(1.95, camDist * .55);
-      camera.position.copy(diveDir.multiplyScalar(newDist));
-      controlsRef?.update?.();
-      return;
+      const best = hits[0];
+      const second = hits[1];
+      const clearlyClosest = best.dist < second.dist * .55;
+      if (!clearlyClosest) {
+        const diveDir = worldPoint.clone().normalize();
+        const newDist = Math.max(1.95, camDist * .55);
+        camera.position.copy(diveDir.multiplyScalar(newDist));
+        controlsRef?.update?.();
+        return;
+      }
     }
     const best = hits[0].obj;
     onSelectLayerObject?.(best);
@@ -623,7 +646,7 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
     {discoveries.map((d, index) => {
       const samePlace = (other: Discovery) => Math.abs(other.location.lat - d.location.lat) < .08 && Math.abs(other.location.lon - d.location.lon) < .08;
       const slot = discoveries.slice(0, index).filter(samePlace).length;
-      return <Marker key={d.id} discovery={d} slot={slot} active={active?.id === d.id} onSelect={onSelect} />;
+      return <Marker key={d.id} discovery={d} slot={slot} active={active?.id === d.id} onSelect={(disc) => onSelectLayerObject?.({ kind: 'signal', label: disc.title, detail: disc.location.label, lat: disc.location.lat, lon: disc.location.lon, discoveryId: disc.id })} />;
     })}
     {Boolean(sky?.length) && <SkyTraffic positions={sky!} />}
     {discoveries
@@ -638,8 +661,8 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
         </group>
       ))}
     <IssMover />
-    <CameraPins cameras={cameras.filter(camera => !discoveries.some(discovery => camera.youtubeId ? discovery.mediaVideo?.includes(camera.youtubeId) : false))} activeId={active?.id?.startsWith('camera-pin-') ? active.id.slice(11) : undefined} onSelect={onSelectCamera} />
-    {investigations.map(i => <InvestigationMarker key={i.id} investigation={i} active={active?.id === i.id} onSelect={onSelectInvestigation} />)}
+    <CameraPins cameras={cameras.filter(camera => !discoveries.some(discovery => camera.youtubeId ? discovery.mediaVideo?.includes(camera.youtubeId) : false))} activeId={active?.id?.startsWith('camera-pin-') ? active.id.slice(11) : undefined} onSelect={(camera) => onSelectLayerObject?.({ kind: 'camera', variant: camera.youtubeId ? 'live video' : 'still image', label: camera.title, detail: camera.place, lat: camera.lat, lon: camera.lon, cameraId: camera.id })} />
+    {investigations.map(i => <InvestigationMarker key={i.id} investigation={i} active={active?.id === i.id} onSelect={(inv2) => onSelectLayerObject?.({ kind: 'investigation', label: inv2.title, detail: inv2.location.label, lat: inv2.location.lat, lon: inv2.location.lon, investigationId: inv2.id })} />)}
   </group>;
 }
 

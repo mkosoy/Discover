@@ -180,3 +180,6 @@ main.watching .heroCopy{opacity:0;transform:translateY(-8px);pointer-events:none
 .zoomControls button:active{background:rgba(143,231,255,.22)}
 @media(max-width:760px){.zoomControls{right:auto;left:12px;top:42%;transform:none}.zoomControls button{width:40px;height:40px}}
 @media(max-width:760px){.panel-open .zoomControls{display:none}}
+.chipExpandHint { color: #8fe7ff; font-style: normal; font-weight: 600; margin-top: 2px; }
+.layerObjectChip.expandable { cursor: pointer; border-color: rgba(143, 231, 255, .45); }
+.layerObjectChip .chipOpen { background: rgba(143, 231, 255, .16); border: 1px solid rgba(143, 231, 255, .4); color: #8fe7ff; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; flex-shrink: 0; }

@@ -2770,8 +2770,16 @@ export async function getDiscoveries(): Promise<Discovery[]> {
       // wrong by nine hours in either direction.
       const jstMs = (() => { const mm = when.replace(/\//g, '-').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(:\d{2})?)/); if (!mm) return NaN; const hms = mm[2].length === 5 ? mm[2] + ':00' : mm[2]; return new Date(`${mm[1]}T${hms}+09:00`).getTime(); })();
       const ageMin = when && Number.isFinite(jstMs) ? Math.round((Date.now() - jstMs) / 60000) : null;
-      if (ageMin == null || ageMin < 360) {
+      // P2Pquake uses sentinel values for unknown hypocenter data (latitude -200,
+      // magnitude -1, empty name) — a card built on those is a broken pin at invalid
+      // coordinates. Only publish when the epicenter is actually known.
+      const hypoLat = eq?.hypocenter?.latitude;
+      const hypoLon = eq?.hypocenter?.longitude;
+      const hypoValid = Number.isFinite(hypoLat) && hypoLat >= -90 && hypoLat <= 90 && Number.isFinite(hypoLon) && hypoLon >= -180 && hypoLon <= 180;
+      if ((ageMin == null || ageMin < 360) && hypoValid) {
         const level = eq.domesticTsunami;
+        if (!(eq?.hypocenter?.magnitude >= 0)) eq.hypocenter.magnitude = undefined;
+        if (!eq?.hypocenter?.name) eq.hypocenter.name = undefined;
         const levelText: Record<string, string> = { Warning: 'a tsunami WARNING is in effect', MajorWarning: 'a MAJOR tsunami warning is in effect', Watch: 'a tsunami advisory is in effect', Checking: 'authorities are checking for tsunami generation' };
         out.push({
           id: 'tsunami-watch-japan', template: 'ocean', title: `${levelText[level] ?? 'tsunami assessment active'} after a magnitude ${eq?.hypocenter?.magnitude ?? '?'} earthquake near ${eq?.hypocenter?.name ?? 'Japan'}`, kicker: 'Official tsunami assessment, live', visual: 'ocean', score: level === 'MajorWarning' ? 98 : 94, freshness: ageMin != null ? `${ageMin} minutes ago` : 'recent',
