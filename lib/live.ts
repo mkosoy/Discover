@@ -2126,7 +2126,7 @@ export async function getDiscoveries(): Promise<Discovery[]> {
     const tminus = !isFinite(netMs) ? 'TBD'
       : minsTo > 120 ? `T-minus ${Math.floor(minsTo / 60)}h ${Math.round(minsTo % 60)}m`
       : minsTo > 0 ? `T-minus ${Math.max(1, Math.round(minsTo))} minutes`
-      : minsTo > -120 ? 'in progress — watch now'
+      : minsTo > -120 ? (/success|in flight/i.test(statusName) ? 'launched — confirmed' : /hold|scrub|fail|delay/i.test(statusName) ? 'delayed — no longer on published time' : 'past published time — awaiting confirmation')
       : 'window passed';
     out.push({ id: `launch-${launch.id}`, entityId: launch.id, occurredAt: launch.net, template: 'launch', title: launch.name, kicker: imminent ? 'Launching imminently — tune in live' : soon ? 'Launching soon' : 'Upcoming space mission', visual: 'launch', score, freshness: launch.net ? until(launch.net) : 'scheduled',
       ...(imminent && yt ? { mediaVideo: `https://www.youtube.com/embed/${yt}` } : {}),
@@ -3459,7 +3459,7 @@ export async function getDiscoveries(): Promise<Discovery[]> {
       const place = f.properties.place ?? 'unknown region';
       const ageMin = Math.round((Date.now() - f.properties.time) / 60000);
       const witnesses = witnessCamsFor(lat, lon, 800);
-      const existing = out.find(d => d.location && Math.abs(d.location.lat - lat) < 3 && Math.abs(d.location.lon - lon) < 3 && /quake|seismic|earthquake/i.test(d.id + d.title));
+      const existing = out.find(d => d.location && Math.abs(d.location.lat - lat) < 1.2 && Math.abs(d.location.lon - lon) < 1.2 && /quake|seismic|earthquake/i.test(d.id + d.title) && (!d.occurredAt || Math.abs(new Date(d.occurredAt).getTime() - f.properties.time) < 12 * 3600000));
       const witnessFact = witnesses.length ? [{
         label: 'Witness views', value: `${witnesses.length} live camera${witnesses.length > 1 ? 's' : ''} within 800 km of the epicenter — the closest is ${witnesses[0].c.title}, ${Math.round(witnesses[0].dist)} km away. This is as close to being there as public video gets`, kind: 'observed' as const
       }] : [];
@@ -3471,6 +3471,7 @@ export async function getDiscoveries(): Promise<Discovery[]> {
         existing.facts = [...witnessFact, ...existing.facts.filter(f2 => f2.label !== 'Witness views')];
       } else {
         cataclysmCards.push({
+          cataclysm: true,
           id: `cataclysm-quake-${f.id}`, entityId: f.id, occurredAt: new Date(f.properties.time).toISOString(), template: 'geology', title: `M${mag.toFixed(1)} earthquake — ${place}`, kicker: mag >= 7 ? 'CATACLYSM — major earthquake' : 'Major earthquake — cataclysm tier', visual: 'seismic', score: mag >= 7 ? 99 : 95, freshness: ageMin < 60 ? `${ageMin} minutes since rupture` : `${Math.round(ageMin / 60)}h since rupture`,
           ...(witnesses[0]?.c.youtubeId ? { mediaVideo: cameraEmbed(witnesses[0].c) } : {}),
           location: { lat, lon, label: place },

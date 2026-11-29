@@ -290,6 +290,7 @@ export default function DiscoverApp() {
 
   useEffect(() => {
     if (!activeCataclysm) return;
+    if (initialHash) return;
     try {
       const seen: string[] = JSON.parse(localStorage.getItem('elsewhere-cataclysms-seen') ?? '[]');
       if (seen.includes(activeCataclysm.id)) return;
@@ -814,7 +815,7 @@ export default function DiscoverApp() {
         </div>}
         {favorites.length > 0 && <div className="browseGroup favGroup">
           <h4>Favorites<span>{favorites.length} saved</span></h4>
-          <div className="favRow">{favorites.slice(0, 8).map(f => {
+          <div className="favRow">{favorites.map(f => {
             const live = discoveries.find(d => d.id === f.id);
             return <button key={f.id} className="browseItem favItem" onClick={() => { setBrowseOpen(false); if (live) selectDiscovery(live); else selectDiscovery(f); }}>
               <b>{f.title}</b>

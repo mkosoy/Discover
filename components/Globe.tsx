@@ -534,7 +534,7 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
     group.current.quaternion.slerp(target, 1 - Math.pow(.002, dt));
   });
   const inspectPoint = (point: THREE.Vector3) => {
-    if (!group.current || discoveries.length === 0) return;
+    if (!group.current) return;
     const inverse = group.current.getWorldQuaternion(new THREE.Quaternion()).invert();
     const local = point.clone().applyQuaternion(inverse).normalize();
     let best = discoveries[0];
@@ -544,7 +544,7 @@ function Earth({ active, discoveries, investigations, cameras, sky, layers, onSe
       bestDistance = Math.min(bestDistance, marker.distanceTo(local));
       if (marker.distanceTo(local) === bestDistance) best = discovery;
     }
-    onSelect(best, vectorToLatLon(local));
+    onSelect(best as Discovery, vectorToLatLon(local));
   };
   const dragged = (event: any) => {
     const native = event.nativeEvent as PointerEvent;
@@ -826,9 +826,10 @@ function CameraPins({ cameras, activeId, onSelect }: { cameras: PublicCamera[]; 
 function ActiveCameraPin({ camera }: { camera: PublicCamera }) {
   const ref = useRef<THREE.Group>(null);
   const pos = useMemo(() => latLon(camera.lat, camera.lon, 1.385), [camera.lat, camera.lon]);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     if (!ref.current) return;
-    ref.current.scale.setScalar(1.18 + Math.sin(clock.elapsedTime * 4) * .1);
+    const zoomFactor = THREE.MathUtils.clamp(camera.position.length() / 4.1, .38, 1);
+    ref.current.scale.setScalar((1.18 + Math.sin(clock.elapsedTime * 4) * .1) * zoomFactor);
   });
   return <group ref={ref} position={pos}>
     <mesh><sphereGeometry args={[.025, 16, 16]} /><meshBasicMaterial color="#74dfc8" /></mesh>
@@ -840,9 +841,10 @@ function InvestigationMarker({ investigation, active, onSelect }: { investigatio
   const ref = useRef<THREE.Group>(null);
   const pointerDown = useRef<{ x: number; y: number }>();
   const pos = useMemo(() => latLon(investigation.location.lat, investigation.location.lon, 1.395), [investigation]);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     if (!ref.current) return;
-    ref.current.scale.setScalar(active ? 1.25 + Math.sin(clock.elapsedTime * 4) * .12 : .78);
+    const zoomFactor = THREE.MathUtils.clamp(camera.position.length() / 4.1, .38, 1);
+    ref.current.scale.setScalar((active ? 1.25 + Math.sin(clock.elapsedTime * 4) * .12 : .78) * zoomFactor);
   });
   return <group
     ref={ref}
