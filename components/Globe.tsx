@@ -67,15 +67,46 @@ function satelliteGeometry() {
   parts.push(part(new THREE.BoxGeometry(.0075, .0004, .0024), .0049, 0, 0)); // panel right
   return mergeGeometries(parts)!;
 }
+
+function wildlifeGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.002, .0016, .0034), 0, .0016, 0)); // body
+  parts.push(part(new THREE.BoxGeometry(.0011, .0011, .0012), 0, .0024, -.0021)); // head
+  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), -.0007, .0007, -.0011)); // legs
+  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), .0007, .0007, -.0011));
+  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), -.0007, .0007, .0011));
+  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), .0007, .0007, .0011));
+  return mergeGeometries(parts)!;
+}
+function volcanoGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.ConeGeometry(.0035, .004, 7), 0, .002, 0)); // cone
+  parts.push(part(new THREE.CylinderGeometry(.0009, .0012, .001, 7), 0, .004, 0)); // crater lip
+  return mergeGeometries(parts)!;
+}
+function fireGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.ConeGeometry(.0022, .0042, 5), 0, .0021, 0)); // outer flame
+  parts.push(part(new THREE.ConeGeometry(.0011, .0028, 5), 0, .0028, 0)); // inner flame
+  return mergeGeometries(parts)!;
+}
+function stormGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.TorusGeometry(.003, .0009, 4, 10), 0, .001, 0, Math.PI / 2)); // outer band
+  parts.push(part(new THREE.TorusGeometry(.0016, .0007, 4, 10), 0, .0014, 0, Math.PI / 2)); // inner band
+  parts.push(part(new THREE.SphereGeometry(.001, 5, 5), 0, .0016, 0)); // eye
+  return mergeGeometries(parts)!;
+}
+
 const modelGeoCache: Record<string, THREE.BufferGeometry> = {};
 function modelGeometry(kind: string) {
   if (!modelGeoCache[kind]) {
-    modelGeoCache[kind] = kind === 'aircraft' ? aircraftGeometry() : kind === 'ship' ? shipGeometry() : satelliteGeometry();
+    modelGeoCache[kind] = kind === 'aircraft' ? aircraftGeometry() : kind === 'ship' ? shipGeometry() : kind === 'wildlife' ? wildlifeGeometry() : kind === 'volcano' ? volcanoGeometry() : kind === 'fire' ? fireGeometry() : kind === 'storm' ? stormGeometry() : satelliteGeometry();
   }
   return modelGeoCache[kind];
 }
 
-function ModelLayer({ points, kind, color, altitude, scale = 1, opacity = .95 }: { points: LayerPoint[]; kind: 'aircraft' | 'ship' | 'satellite'; color: string; altitude: number; scale?: number; opacity?: number }) {
+function ModelLayer({ points, kind, color, altitude, scale = 1, opacity = .95 }: { points: LayerPoint[]; kind: 'aircraft' | 'ship' | 'satellite' | 'wildlife' | 'volcano' | 'fire' | 'storm'; color: string; altitude: number; scale?: number; opacity?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const matrices = useMemo(() => points.map(point => {
     const pos = latLon(point.lat, point.lon, altitude);
@@ -196,13 +227,13 @@ function IssMover() {
 function PlanetActivity({ layers }: { layers: PlanetLayers }) {
   return <>
     <PulseLayer points={layers.quakes} color="#ff8a5c" colorFor={quakeAgeColor} size={.012} opacity={.66} pulse={.18} scaleByMag />
-    <PulseLayer points={layers.fires} color="#ff6b35" size={.017} altitude={1.372} opacity={.78} pulse={.34} />
-    <PulseLayer points={layers.storms} color="#8a9dff" size={.026} altitude={1.38} opacity={.34} pulse={.16} />
-    <PulseLayer points={layers.volcanoes} color="#ff4d4d" size={.016} altitude={1.372} opacity={.8} pulse={.3} />
+    <ModelLayer points={layers.fires} kind="fire" color="#ff7a3c" altitude={1.366} scale={1.3} />
+    <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={1.5} opacity={.85} />
+    <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={1.4} />
     {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.011} altitude={1.42} opacity={.3} pulse={.14} scaleByMag /> : null}
     {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={1} opacity={.9} /> : null}
     {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={1.15} opacity={.95} /> : null}
-    {layers.wildlife?.length ? <PulseLayer points={layers.wildlife} color="#8affc1" size={.007} altitude={1.358} opacity={.55} pulse={.12} /> : null}
+    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={1.1} opacity={.9} /> : null}
   </>;
 }
 
