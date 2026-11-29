@@ -286,6 +286,17 @@ export default function DiscoverApp() {
   const [breaking, setBreaking] = useState<Discovery>();
   const [dismissedCataclysms, setDismissedCataclysms] = useState<string[]>([]);
   const activeCataclysm = discoveries.find(d => (d as any).cataclysm && !dismissedCataclysms.includes(d.id));
+
+  useEffect(() => {
+    if (!activeCataclysm) return;
+    try {
+      const seen: string[] = JSON.parse(localStorage.getItem('elsewhere-cataclysms-seen') ?? '[]');
+      if (seen.includes(activeCataclysm.id)) return;
+      localStorage.setItem('elsewhere-cataclysms-seen', JSON.stringify([...seen, activeCataclysm.id].slice(-12)));
+      selectDiscovery(activeCataclysm);
+    } catch { /* storage unavailable — skip popup */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCataclysm?.id]);
   const cataclysms = discoveries.filter(d => (d as any).cataclysm);
 
   useEffect(() => {
