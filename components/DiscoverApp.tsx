@@ -687,7 +687,7 @@ export default function DiscoverApp() {
       {geoNotice && <motion.div className="breakingToast geoNotice" initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{geoNotice}</motion.div>}
     </AnimatePresence>
 
-    {layers && (layers.quakes.length + layers.fires.length + layers.storms.length > 0) && <div className="layerLegend interactive" aria-label="Toggle what shows on Earth">
+    {layers && (layers.quakes.length + layers.fires.length + layers.storms.length > 0) && <div className={`layerLegend interactive${active ? ' dimmed' : ''}`} aria-label="Toggle what shows on Earth">
       <button className={layerOn('quakes') ? 'on' : 'off'} onClick={() => toggleLayer('quakes')} title="Toggle earthquakes"><i className="dotQuake" />quakes</button>
       {layers.fires.length > 0 && <button className={layerOn('fires') ? 'on' : 'off'} onClick={() => toggleLayer('fires')} title="Toggle fires"><i className="dotFire" />fires</button>}
       {layers.storms.length > 0 && <button className={layerOn('storms') ? 'on' : 'off'} onClick={() => toggleLayer('storms')} title="Toggle storms"><i className="dotStorm" />storms</button>}

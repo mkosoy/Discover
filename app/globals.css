@@ -138,3 +138,6 @@ main.watching .heroCopy{opacity:0;transform:translateY(-8px);pointer-events:none
 .dotMil{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffcf5c;box-shadow:0 0 8px #ffcf5c}
 
 .dotWildlife { background:#8affc1; box-shadow:0 0 6px #8affc1; }
+
+@media (max-width: 760px) { .layerLegend.interactive.dimmed { bottom: 168px; } }
+.layerLegend.interactive { transition: opacity .3s ease; }
