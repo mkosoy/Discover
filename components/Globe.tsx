@@ -51,6 +51,9 @@ function aircraftGeometry() {
   parts.push(part(new THREE.BoxGeometry(.013, .0005, .0028), 0, 0, .0008)); // main wings
   parts.push(part(new THREE.BoxGeometry(.0018, .0028, .0012), 0, .0016, .0048)); // tail fin
   parts.push(part(new THREE.BoxGeometry(.005, .0005, .0014), 0, 0, .0048)); // stabilizers
+  parts.push(part(new THREE.CylinderGeometry(.00045, .00045, .0022, 4), -.0032, -.0005, .0004, Math.PI / 2)); // engine L
+  parts.push(part(new THREE.CylinderGeometry(.00045, .00045, .0022, 4), .0032, -.0005, .0004, Math.PI / 2)); // engine R
+  parts.push(part(new THREE.SphereGeometry(.0006, 5, 4), 0, .0008, -.004)); // cockpit
   return mergeGeometries(parts)!;
 }
 function shipGeometry() {
@@ -58,6 +61,8 @@ function shipGeometry() {
   parts.push(part(new THREE.BoxGeometry(.0028, .0014, .009), 0, .0007, .0005)); // hull
   parts.push(part(new THREE.CylinderGeometry(.0014, .0014, .0028, 3, 1), 0, .0007, -.0052, Math.PI / 2, 0, Math.PI)); // tapered bow
   parts.push(part(new THREE.BoxGeometry(.0022, .0022, .0028), 0, .0024, .0028)); // superstructure aft
+  parts.push(part(new THREE.CylinderGeometry(.00015, .00015, .0024, 4), 0, .0042, .0028)); // mast
+  parts.push(part(new THREE.BoxGeometry(.0018, .0008, .0018), 0, .0016, -.0018)); // forecastle
   return mergeGeometries(parts)!;
 }
 function satelliteGeometry() {
@@ -65,13 +70,16 @@ function satelliteGeometry() {
   parts.push(part(new THREE.BoxGeometry(.0022, .0022, .0022))); // bus
   parts.push(part(new THREE.BoxGeometry(.0075, .0004, .0024), -.0049, 0, 0)); // panel left
   parts.push(part(new THREE.BoxGeometry(.0075, .0004, .0024), .0049, 0, 0)); // panel right
+  parts.push(part(new THREE.ConeGeometry(.0009, .0009, 6), 0, -.0013, 0, Math.PI)); // earth-facing dish
+  parts.push(part(new THREE.CylinderGeometry(.00012, .00012, .0018, 4), 0, .0014, 0)); // antenna mast
   return mergeGeometries(parts)!;
 }
 
 function wildlifeGeometry() {
   const parts: THREE.BufferGeometry[] = [];
   parts.push(part(new THREE.BoxGeometry(.002, .0016, .0034), 0, .0016, 0)); // body
-  parts.push(part(new THREE.BoxGeometry(.0011, .0011, .0012), 0, .0024, -.0021)); // head
+  parts.push(part(new THREE.CylinderGeometry(.0003, .0004, .0012, 4), 0, .0025, -.0017, .5)); // neck
+  parts.push(part(new THREE.BoxGeometry(.0009, .0009, .0011), 0, .0032, -.0021)); // head
   parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), -.0007, .0007, -.0011)); // legs
   parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), .0007, .0007, -.0011));
   parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), -.0007, .0007, .0011));
