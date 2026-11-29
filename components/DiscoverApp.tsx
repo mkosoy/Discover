@@ -695,11 +695,22 @@ export default function DiscoverApp() {
       // Natural events often have a full card in the feed — link the preview to it so
       // one more tap opens the complete picture.
       if (!obj.discoveryId && !obj.cameraId && !obj.investigationId) {
-        const prefixes: Record<string, string[]> = { earthquake: ['quake-', 'cataclysm-quake-', 'felt-'], wildfire: ['eonet-', 'gdacs-'], storm: ['cyclone-', 'nws-alert-'] };
-        const candidates = prefixes[obj.kind];
-        if (candidates) {
+        // Match the tapped natural event to its full card semantically, not just by
+        // proximity: a tap on one quake must never open a *different* quake's evidence.
+        // Earthquakes get a tight radius because layer points and cards share USGS
+        // coordinates (same event = same position); fires/storms/volcanoes are looser
+        // because the layer detections and the EONET/GDACS cards come from different
+        // instruments measuring the same event at slightly different positions.
+        const kindWords: Record<string, { re: RegExp; radius: number }> = {
+          earthquake: { re: /quake|earthquake|seismic/i, radius: .35 },
+          wildfire: { re: /fire|wildfire/i, radius: 1.6 },
+          storm: { re: /storm|cyclone|hurricane|typhoon/i, radius: 1.6 },
+          volcano: { re: /volcano|eruption/i, radius: 1.6 }
+        };
+        const matcher = kindWords[obj.kind];
+        if (matcher) {
           const match = discoveries
-            .filter(d => candidates.some(px => d.id.startsWith(px)) && angularDistance(obj.lat, obj.lon, d.location.lat, d.location.lon) < 1.6)
+            .filter(d => !d.unavailable && matcher.re.test(`${d.id} ${d.title}`) && angularDistance(obj.lat, obj.lon, d.location.lat, d.location.lon) < matcher.radius)
             .sort((a, b) => angularDistance(obj.lat, obj.lon, a.location.lat, a.location.lon) - angularDistance(obj.lat, obj.lon, b.location.lat, b.location.lon))[0];
           if (match) obj = { ...obj, discoveryId: match.id };
         }
