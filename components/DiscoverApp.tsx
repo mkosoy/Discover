@@ -286,17 +286,17 @@ export default function DiscoverApp() {
   const knownIdsRef = useRef<Set<string>>(new Set());
   const [breaking, setBreaking] = useState<Discovery>();
   const [dismissedCataclysms, setDismissedCataclysms] = useState<string[]>([]);
-  const activeCataclysm = discoveries.find(d => (d as any).cataclysm && !dismissedCataclysms.includes(d.id));
-
   // Cataclysms already in the feed at first load are context, not breaking news: when the
-  // visitor arrived through any shared or restored link, those must not hijack the linked card.
-  // A cataclysm that ARRIVES mid-session is genuinely breaking and pops regardless.
+  // visitor arrived through any shared or restored link, those must not hijack the linked card —
+  // and they must not keep the popup pointer stuck in front of genuinely new events either.
   const loadTimeCataclysms = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (loadTimeCataclysms.current === null && discoveries.length) {
       loadTimeCataclysms.current = new Set(discoveries.filter(d => (d as any).cataclysm).map(d => d.id));
     }
   }, [discoveries]);
+  const activeCataclysm = discoveries.find(d => (d as any).cataclysm && !dismissedCataclysms.includes(d.id) && !(initialHash && loadTimeCataclysms.current?.has(d.id)));
+
   useEffect(() => {
     if (!activeCataclysm) return;
     if (initialHash && loadTimeCataclysms.current?.has(activeCataclysm.id)) return;
