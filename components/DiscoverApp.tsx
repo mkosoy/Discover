@@ -294,6 +294,7 @@ export default function DiscoverApp() {
       if (seen.includes(activeCataclysm.id)) return;
       localStorage.setItem('elsewhere-cataclysms-seen', JSON.stringify([...seen, activeCataclysm.id].slice(-12)));
       selectDiscovery(activeCataclysm);
+      setDismissedCataclysms(prev => prev.includes(activeCataclysm.id) ? prev : [...prev, activeCataclysm.id]);
     } catch { /* storage unavailable — skip popup */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCataclysm?.id]);
