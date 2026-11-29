@@ -34,7 +34,7 @@ function subsolarPoint(date = new Date()) {
 }
 
 type FocusTarget = { id: string; location: { lat: number; lon: number }; connections?: { id: string }[] };
-type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; ageMinutes?: number };
+type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; ageMinutes?: number; variant?: string; heading?: number };
 type PlanetLayers = { quakes: LayerPoint[]; fires: LayerPoint[]; storms: LayerPoint[]; volcanoes: LayerPoint[]; aurora?: LayerPoint[]; ships?: LayerPoint[]; military?: LayerPoint[]; wildlife?: LayerPoint[] };
 
 
@@ -75,15 +75,163 @@ function satelliteGeometry() {
   return mergeGeometries(parts)!;
 }
 
+function issGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.CylinderGeometry(.0004, .0004, .014, 5), 0, 0, 0, 0, 0, Math.PI / 2)); // long truss along x
+  parts.push(part(new THREE.BoxGeometry(.0032, .0016, .0016), 0, 0, 0)); // pressurized modules center
+  parts.push(part(new THREE.CylinderGeometry(.0006, .0006, .003, 6), 0, 0, 0, Math.PI / 2)); // module spine
+  for (const sx of [-1, 1]) {
+    for (const pair of [0, 1]) {
+      const x = sx * (pair === 0 ? .0045 : .0068);
+      parts.push(part(new THREE.BoxGeometry(.0018, .0002, .0048), x, 0, 0)); // solar panel wing
+    }
+  }
+  return mergeGeometries(parts)!;
+}
+
+function fighterGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.CylinderGeometry(.0008, .0005, .012, 5), 0, 0, 0, Math.PI / 2)); // sleek fuselage
+  parts.push(part(new THREE.ConeGeometry(.0005, .0036, 5), 0, 0, -.0078, -Math.PI / 2)); // long nose
+  parts.push(part(new THREE.BoxGeometry(.011, .0004, .0038), 0, 0, .0018)); // delta wing
+  parts.push(part(new THREE.BoxGeometry(.008, .0004, .0022), 0, 0, .0036)); // wing trailing sweep
+  parts.push(part(new THREE.BoxGeometry(.0012, .0022, .0014), -.0006, .0012, .0046, 0, 0, .16)); // twin tail L
+  parts.push(part(new THREE.BoxGeometry(.0012, .0022, .0014), .0006, .0012, .0046, 0, 0, -.16)); // twin tail R
+  parts.push(part(new THREE.SphereGeometry(.00055, 5, 4), 0, .0007, -.0038)); // canopy
+  return mergeGeometries(parts)!;
+}
+
+function transportGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.CylinderGeometry(.0015, .0011, .013, 6), 0, 0, 0, Math.PI / 2)); // fat fuselage
+  parts.push(part(new THREE.SphereGeometry(.0012, 6, 5), 0, 0, -.0065)); // round nose
+  parts.push(part(new THREE.BoxGeometry(.016, .0005, .0024), 0, .0012, -.0006)); // high straight wing
+  parts.push(part(new THREE.BoxGeometry(.0018, .003, .0014), 0, .0022, .0054)); // tall T-tail fin
+  parts.push(part(new THREE.BoxGeometry(.0052, .0004, .0014), 0, .0036, .0056)); // T-tail top plane
+  for (const [x, z] of [[-.0055, -.0008], [-.0028, -.0004], [.0028, -.0004], [.0055, -.0008]] as const) {
+    parts.push(part(new THREE.CylinderGeometry(.00042, .00042, .0018, 4), x, .0004, z, Math.PI / 2)); // 4 engines under high wing
+  }
+  return mergeGeometries(parts)!;
+}
+
+function heliGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.0018, .0015, .004), 0, 0, -.001)); // cabin pod
+  parts.push(part(new THREE.CylinderGeometry(.00035, .00022, .0046, 4), 0, .0003, .0026, Math.PI / 2)); // tail boom
+  parts.push(part(new THREE.BoxGeometry(.0011, .0008, .001), 0, .0002, -.0026)); // nose glass
+  parts.push(part(new THREE.CylinderGeometry(.00015, .00015, .0009, 4), 0, .0011, -.0006)); // mast
+  parts.push(part(new THREE.BoxGeometry(.014, .0002, .0005), 0, .0015, -.0006)); // main rotor blade
+  parts.push(part(new THREE.BoxGeometry(.0005, .0002, .014), 0, .00151, -.0006)); // main rotor cross blade
+  parts.push(part(new THREE.BoxGeometry(.0016, .0002, .0003), .0003, .0004, .0048, 0, Math.PI / 2)); // tail rotor
+  return mergeGeometries(parts)!;
+}
+
+function awacsGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.CylinderGeometry(.0011, .0007, .011, 5), 0, 0, 0, Math.PI / 2)); // airliner fuselage
+  parts.push(part(new THREE.ConeGeometry(.0007, .0028, 5), 0, 0, -.0069, -Math.PI / 2)); // nose
+  parts.push(part(new THREE.BoxGeometry(.013, .0005, .0028), 0, 0, .0008)); // wings
+  parts.push(part(new THREE.BoxGeometry(.0018, .0028, .0012), 0, .0016, .0048)); // tail fin
+  parts.push(part(new THREE.BoxGeometry(.005, .0005, .0014), 0, 0, .0048)); // stabilizers
+  parts.push(part(new THREE.CylinderGeometry(.0024, .0024, .0005, 10), 0, .0021, .0016, 0, 0, 0)); // rotodome disc — lying flat needs no rx
+  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .001, 4), 0, .0012, .0016)); // dome pylon
+  return mergeGeometries(parts)!;
+}
+
+function cargoShipGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.0028, .0014, .010), 0, .0007, .0002)); // long hull
+  parts.push(part(new THREE.CylinderGeometry(.0014, .0014, .0028, 3, 1), 0, .0007, -.006, Math.PI / 2, 0, Math.PI)); // bow
+  parts.push(part(new THREE.BoxGeometry(.0022, .0022, .0016), 0, .0024, .0046)); // aft castle
+  parts.push(part(new THREE.CylinderGeometry(.00015, .00015, .0024, 4), 0, .004, .0046)); // mast
+  for (const row of [-.0032, -.0012, .0008]) {
+    for (const sx of [-.0007, .0007]) {
+      parts.push(part(new THREE.BoxGeometry(.0012, .0009, .0018), sx, .0018, row)); // container stacks
+    }
+  }
+  return mergeGeometries(parts)!;
+}
+function tankerGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.003, .0012, .011), 0, .0006, .0004)); // long low hull
+  parts.push(part(new THREE.CylinderGeometry(.0015, .0015, .003, 3, 1), 0, .0006, -.0064, Math.PI / 2, 0, Math.PI)); // bow
+  parts.push(part(new THREE.BoxGeometry(.0022, .002, .0014), 0, .0021, .005)); // aft superstructure
+  parts.push(part(new THREE.CylinderGeometry(.00014, .00014, .0022, 4), 0, .0036, .005)); // mast
+  for (const z of [-.0035, -.0015, .0005, .0025]) {
+    parts.push(part(new THREE.CylinderGeometry(.0005, .0005, .0026, 5), 0, .0013, z, 0, 0, Math.PI / 2)); // deck pipe runs
+  }
+  parts.push(part(new THREE.BoxGeometry(.0012, .0007, .001), 0, .0016, -.0048)); // forecastle
+  return mergeGeometries(parts)!;
+}
+function passengerShipGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.0028, .0014, .009), 0, .0007, .0005)); // hull
+  parts.push(part(new THREE.CylinderGeometry(.0014, .0014, .0028, 3, 1), 0, .0007, -.0052, Math.PI / 2, 0, Math.PI)); // bow
+  parts.push(part(new THREE.BoxGeometry(.0024, .0012, .0062), 0, .0019, .0012)); // deck tier 1
+  parts.push(part(new THREE.BoxGeometry(.002, .0011, .005), 0, .003, .0016)); // deck tier 2
+  parts.push(part(new THREE.BoxGeometry(.0015, .001, .0034), 0, .004, .002)); // deck tier 3
+  parts.push(part(new THREE.CylinderGeometry(.0003, .0005, .0011, 4), 0, .0047, .0038)); // funnel
+  return mergeGeometries(parts)!;
+}
+function fishingShipGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.0022, .0012, .006), 0, .0006, .0004)); // smaller hull
+  parts.push(part(new THREE.CylinderGeometry(.0011, .0011, .0022, 3, 1), 0, .0006, -.0036, Math.PI / 2, 0, Math.PI)); // bow
+  parts.push(part(new THREE.BoxGeometry(.0016, .0015, .0018), 0, .0019, -.0004)); // forward wheelhouse
+  parts.push(part(new THREE.CylinderGeometry(.00014, .00014, .0028, 4), 0, .0026, .0016, .3)); // working boom mast
+  parts.push(part(new THREE.CylinderGeometry(.0001, .0001, .0024, 4), .0008, .0022, .0018, .9, 0, -.7)); // boom arm
+  return mergeGeometries(parts)!;
+}
+
 function wildlifeGeometry() {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(part(new THREE.BoxGeometry(.002, .0016, .0034), 0, .0016, 0)); // body
-  parts.push(part(new THREE.CylinderGeometry(.0003, .0004, .0012, 4), 0, .0025, -.0017, .5)); // neck
-  parts.push(part(new THREE.BoxGeometry(.0009, .0009, .0011), 0, .0032, -.0021)); // head
-  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), -.0007, .0007, -.0011)); // legs
-  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), .0007, .0007, -.0011));
-  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), -.0007, .0007, .0011));
-  parts.push(part(new THREE.CylinderGeometry(.00028, .00028, .0014, 4), .0007, .0007, .0011));
+  parts.push(part(new THREE.BoxGeometry(.0015, .0012, .0036), 0, .0012, 0)); // long low body
+  parts.push(part(new THREE.CylinderGeometry(.00028, .00034, .0011, 4), 0, .0016, -.0019, 1.1)); // forward-slung neck
+  parts.push(part(new THREE.BoxGeometry(.00055, .0005, .0009), 0, .002, -.0026)); // small forward head
+  parts.push(part(new THREE.ConeGeometry(.00012, .0004, 4), 0, .0024, -.0024, -.4)); // ear/snout hint
+  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), -.00055, .0006, -.0012)); // legs
+  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), .00055, .0006, -.0012));
+  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), -.00055, .0006, .0012));
+  parts.push(part(new THREE.CylinderGeometry(.0002, .0002, .0012, 4), .00055, .0006, .0012));
+  parts.push(part(new THREE.CylinderGeometry(.0001, .00004, .001, 4), 0, .0013, .0022, Math.PI / 2 - .5)); // tail
+  return mergeGeometries(parts)!;
+}
+function birdGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.SphereGeometry(.0009, 6, 5), 0, .001, 0)); // body
+  parts.push(part(new THREE.SphereGeometry(.00045, 5, 4), 0, .0015, -.0011)); // head
+  parts.push(part(new THREE.ConeGeometry(.00018, .0006, 4), 0, .0015, -.0017, -Math.PI / 2)); // beak
+  parts.push(part(new THREE.BoxGeometry(.0032, .0002, .0011), -.0016, .0012, .0002, 0, 0, .3)); // left wing raised
+  parts.push(part(new THREE.BoxGeometry(.0032, .0002, .0011), .0016, .0012, .0002, 0, 0, -.3)); // right wing raised
+  parts.push(part(new THREE.BoxGeometry(.0009, .00015, .0008), 0, .001, .0012)); // tail fan
+  return mergeGeometries(parts)!;
+}
+function marineGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.CylinderGeometry(.0008, .0004, .004, 6), 0, .001, .0002, Math.PI / 2)); // streamlined body
+  parts.push(part(new THREE.SphereGeometry(.00085, 6, 5), 0, .001, -.0016)); // head/melon
+  parts.push(part(new THREE.ConeGeometry(.00028, .0009, 4), 0, .0009, -.0028, -Math.PI / 2)); // rostrum
+  parts.push(part(new THREE.BoxGeometry(.0003, .0011, .0008), 0, .0018, -.0002, .15)); // dorsal fin
+  parts.push(part(new THREE.BoxGeometry(.0016, .0002, .0007), 0, .0009, .0026)); // fluke
+  parts.push(part(new THREE.BoxGeometry(.0007, .0002, .0005), -.0006, .0006, -.001, 0, 0, .5)); // pectoral fin
+  return mergeGeometries(parts)!;
+}
+function reptileGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.BoxGeometry(.0013, .0007, .0032), 0, .0005, 0)); // low-slung body
+  parts.push(part(new THREE.BoxGeometry(.0007, .0005, .0009), 0, .0006, -.002)); // head
+  parts.push(part(new THREE.CylinderGeometry(.0004, .00008, .0024, 4), 0, .0004, .0028, Math.PI / 2)); // tapering tail
+  for (const [x, z] of [[-.0007, -.0011], [.0007, -.0011], [-.0007, .0011], [.0007, .0011]] as const) {
+    parts.push(part(new THREE.CylinderGeometry(.00016, .00016, .0007, 4), x, .00035, z)); // splayed legs
+  }
+  return mergeGeometries(parts)!;
+}
+function insectGeometry() {
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(part(new THREE.SphereGeometry(.0007, 5, 4), 0, .0007, 0)); // body dome
+  parts.push(part(new THREE.SphereGeometry(.00035, 4, 4), 0, .0008, -.0008)); // head
+  parts.push(part(new THREE.BoxGeometry(.0016, .0001, .0008), -.0007, .0011, 0, 0, 0, .4)); // wing case L
+  parts.push(part(new THREE.BoxGeometry(.0016, .0001, .0008), .0007, .0011, 0, 0, 0, -.4)); // wing case R
   return mergeGeometries(parts)!;
 }
 function volcanoGeometry() {
@@ -107,31 +255,88 @@ function stormGeometry() {
 }
 
 const modelGeoCache: Record<string, THREE.BufferGeometry> = {};
-function modelGeometry(kind: string) {
+export function modelGeometry(kind: string) {
   if (!modelGeoCache[kind]) {
-    modelGeoCache[kind] = kind === 'aircraft' ? aircraftGeometry() : kind === 'ship' ? shipGeometry() : kind === 'wildlife' ? wildlifeGeometry() : kind === 'volcano' ? volcanoGeometry() : kind === 'fire' ? fireGeometry() : kind === 'storm' ? stormGeometry() : satelliteGeometry();
+    modelGeoCache[kind] =
+      kind === 'aircraft' || kind === 'jet' ? aircraftGeometry() :
+      kind === 'fighter' ? fighterGeometry() :
+      kind === 'transport' ? transportGeometry() :
+      kind === 'heli' ? heliGeometry() :
+      kind === 'awacs' ? awacsGeometry() :
+      kind === 'ship' || kind === 'small' ? shipGeometry() :
+      kind === 'cargo' ? cargoShipGeometry() :
+      kind === 'tanker' ? tankerGeometry() :
+      kind === 'passenger' ? passengerShipGeometry() :
+      kind === 'fishing' ? fishingShipGeometry() :
+      kind === 'wildlife' || kind === 'mammal' ? wildlifeGeometry() :
+      kind === 'bird' ? birdGeometry() :
+      kind === 'marine' ? marineGeometry() :
+      kind === 'reptile' ? reptileGeometry() :
+      kind === 'insect' ? insectGeometry() :
+      kind === 'volcano' ? volcanoGeometry() :
+      kind === 'fire' ? fireGeometry() :
+      kind === 'storm' ? stormGeometry() :
+      kind === 'iss' ? issGeometry() :
+      satelliteGeometry();
   }
   return modelGeoCache[kind];
 }
 
-function ModelLayer({ points, kind, color, altitude, scale = 1, opacity = .95 }: { points: LayerPoint[]; kind: 'aircraft' | 'ship' | 'satellite' | 'wildlife' | 'volcano' | 'fire' | 'storm'; color: string; altitude: number; scale?: number; opacity?: number }) {
+function tangentFrame(lat: number, lon: number) {
+  const here = latLon(lat, lon, 1);
+  const northVec = latLon(Math.min(89.9, lat + .5), lon, 1).sub(here).normalize();
+  const eastVec = latLon(lat, lon + .5, 1).sub(here).normalize();
+  return { northVec, eastVec };
+}
+
+function instanceMatrix(lat: number, lon: number, altitude: number, scale: number, headingDeg?: number) {
+  const pos = latLon(lat, lon, altitude);
+  const normal = pos.clone().normalize();
+  let quat: THREE.Quaternion;
+  if (Number.isFinite(headingDeg)) {
+    const { northVec, eastVec } = tangentFrame(lat, lon);
+    const h = THREE.MathUtils.degToRad(headingDeg ?? 0);
+    const forward = northVec.multiplyScalar(Math.cos(h)).add(eastVec.multiplyScalar(Math.sin(h))).normalize();
+    const yAxis = normal.clone();
+    const zAxis = forward.clone().negate();
+    const xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+    zAxis.crossVectors(xAxis, yAxis).normalize();
+    const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+    quat = new THREE.Quaternion().setFromRotationMatrix(basis);
+  } else {
+    quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+  }
+  return new THREE.Matrix4().compose(pos, quat, new THREE.Vector3(scale, scale, scale));
+}
+
+function VariantInstances({ points, variant, color, altitude, scale, opacity }: { points: LayerPoint[]; variant: string; color: string; altitude: number; scale: number; opacity: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const matrices = useMemo(() => points.map(point => {
-    const pos = latLon(point.lat, point.lon, altitude);
-    const normal = pos.clone().normalize();
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
-    const matrix = new THREE.Matrix4().compose(pos, quat, new THREE.Vector3(scale, scale, scale));
-    return matrix;
-  }), [points, altitude, scale]);
+  const matrices = useMemo(() => points.map(point => instanceMatrix(point.lat, point.lon, altitude, scale, point.heading)), [points, altitude, scale]);
   useEffect(() => {
     if (!ref.current) return;
     matrices.forEach((matrix, index) => ref.current?.setMatrixAt(index, matrix));
     ref.current.instanceMatrix.needsUpdate = true;
   }, [matrices]);
   if (!points.length) return null;
-  return <instancedMesh key={`model-${kind}-${points.length}`} ref={ref} args={[modelGeometry(kind), undefined, Math.max(1, points.length)]}>
+  return <instancedMesh key={`model-${variant}-${points.length}`} ref={ref} args={[modelGeometry(variant), undefined, Math.max(1, points.length)]}>
     <meshBasicMaterial color={color} transparent opacity={opacity} />
   </instancedMesh>;
+}
+
+function ModelLayer({ points, kind, color, altitude, scale = 1, opacity = .95, colorFor }: { points: LayerPoint[]; kind: string; color: string; altitude: number; scale?: number; opacity?: number; colorFor?: (variant: string) => string }) {
+  const groups = useMemo(() => {
+    const map = new Map<string, LayerPoint[]>();
+    for (const point of points) {
+      const variant = point.variant ?? kind;
+      if (!map.has(variant)) map.set(variant, []);
+      map.get(variant)!.push(point);
+    }
+    return [...map.entries()];
+  }, [points, kind]);
+  if (!points.length) return null;
+  return <>
+    {groups.map(([variant, pts]) => <VariantInstances key={variant} points={pts} variant={variant} color={colorFor?.(variant) ?? color} altitude={altitude} scale={scale} opacity={opacity} />)}
+  </>;
 }
 
 function PulseLayer({ points, color, colorFor, size, altitude = 1.368, opacity = .8, pulse = .3, scaleByMag }: { points: LayerPoint[]; color: string; colorFor?: (point: LayerPoint) => string; size: number; altitude?: number; opacity?: number; pulse?: number; scaleByMag?: boolean }) {
@@ -201,6 +406,7 @@ function IssMover() {
     const interval = setInterval(load, 8000);
     return () => { cancelled = true; clearInterval(interval); };
   }, []);
+  const prevPos = useRef<THREE.Vector3>();
   useFrame(() => {
     if (!ref.current || !pos) return;
     const dest = latLon(pos.lat, pos.lon, 1.52);
@@ -208,7 +414,19 @@ function IssMover() {
     target.current.lerp(dest, .012);
     ref.current.position.copy(target.current);
     const normal = target.current.clone().normalize();
-    ref.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    // orient along orbital velocity: model -z forward, +y away from earth
+    const velocity = prevPos.current ? target.current.clone().sub(prevPos.current) : null;
+    if (velocity && velocity.lengthSq() > 1e-12) {
+      const forward = velocity.normalize().addScaledVector(normal, -velocity.dot(normal)).normalize();
+      const zAxis = forward.clone().negate();
+      const xAxis = new THREE.Vector3().crossVectors(normal, zAxis).normalize();
+      zAxis.crossVectors(xAxis, normal).normalize();
+      const basis = new THREE.Matrix4().makeBasis(xAxis, normal, zAxis);
+      ref.current.quaternion.setFromRotationMatrix(basis);
+    } else {
+      ref.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+    }
+    prevPos.current = target.current.clone();
   });
   useEffect(() => {
     if (!trailRef.current) return;
@@ -222,7 +440,7 @@ function IssMover() {
   if (!pos) return null;
   return <>
     <group ref={ref}>
-      <mesh geometry={modelGeometry('satellite')} scale={[2.6, 2.6, 2.6]}><meshBasicMaterial color="#dceeff" /></mesh>
+      <mesh geometry={modelGeometry('iss')} scale={[2.6, 2.6, 2.6]}><meshBasicMaterial color="#dceeff" /></mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.036, .0016, 6, 32]} /><meshBasicMaterial color="#8fbfff" transparent opacity={.55} /></mesh>
     </group>
     <instancedMesh key={`iss-trail-${trail.current.length}`} ref={trailRef} args={[undefined, undefined, Math.max(1, trail.current.length)]}>
@@ -239,9 +457,9 @@ function PlanetActivity({ layers }: { layers: PlanetLayers }) {
     <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={5} opacity={.85} />
     <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={4.2} />
     {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.011} altitude={1.42} opacity={.3} pulse={.14} scaleByMag /> : null}
-    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={3.4} opacity={.9} /> : null}
-    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={4} opacity={.95} /> : null}
-    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={3.6} opacity={.9} /> : null}
+    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={3.4} opacity={.9} colorFor={variant => variant === 'passenger' ? '#eaf6ff' : variant === 'cargo' ? '#ffc98a' : variant === 'tanker' ? '#ff9d8a' : variant === 'fishing' ? '#a8f0c8' : '#9fdcf5'} /> : null}
+    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={4} opacity={.95} colorFor={variant => variant === 'fighter' ? '#ffd75c' : variant === 'heli' ? '#a9e07a' : variant === 'awacs' ? '#f2f7ff' : variant === 'transport' ? '#d8c890' : '#ffcf5c'} /> : null}
+    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={3.6} opacity={.9} colorFor={variant => variant === 'bird' ? '#bfe8ff' : variant === 'marine' ? '#7ad4ff' : variant === 'insect' ? '#e8ffa8' : variant === 'reptile' ? '#b8e07a' : '#8affc1'} /> : null}
   </>;
 }
 

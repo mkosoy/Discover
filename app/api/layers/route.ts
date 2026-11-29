@@ -4,7 +4,38 @@ import { parseGdacsItems } from '@/lib/live';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string };
+type LayerPoint = { lat: number; lon: number; mag?: number; kind?: string; variant?: string; heading?: number };
+
+function aircraftVariant(typeCode: string): string {
+  const t = (typeCode ?? '').toUpperCase();
+  if (!t) return 'jet';
+  if (/^(H\d|UH|AH|CH|MH|SH|EC|AS|B06|B407|R22|R44|R66|V22|LYNX|A1\d\d)/.test(t) && !/^A3/.test(t)) return 'heli';
+  if (/^(F14|F15|F16|F18|F22|F35|AV8|HAR|EUFI|RFAL|MIR|JAS|TORN|A10|F5|FA18)/.test(t)) return 'fighter';
+  if (/^(E2|E3|E6|E8)/.test(t)) return 'awacs';
+  if (/^(C1|C2|C5|C17|C13|C30|KC|K35|K46|A40|A4M|V22|AN\d|IL7|IL8)/.test(t)) return 'transport';
+  return 'jet';
+}
+
+function shipVariant(shipType: number): string {
+  if (shipType >= 60 && shipType < 70) return 'passenger';
+  if (shipType >= 70 && shipType < 80) return 'cargo';
+  if (shipType >= 80 && shipType < 90) return 'tanker';
+  if (shipType >= 30 && shipType < 40) return 'fishing';
+  return 'small';
+}
+
+function wildlifeVariant(iconicTaxon: string, name: string): string | null {
+  const iconic = (iconicTaxon ?? '').toLowerCase();
+  const label = (name ?? '').toLowerCase();
+  if (iconic === 'plantae' || iconic === 'fungi' || iconic === 'chromista' || iconic === 'protozoa') return null;
+  if (/whale|dolphin|orca|porpoise|seal|sea lion|walrus|otter|manatee|dugong/.test(label)) return 'marine';
+  if (iconic === 'aves') return 'bird';
+  if (iconic === 'mammalia') return 'mammal';
+  if (iconic === 'actinopterygii' || iconic === 'mollusca' || /shark|ray|fish/.test(label)) return 'marine';
+  if (iconic === 'reptilia' || iconic === 'amphibia') return 'reptile';
+  if (iconic === 'insecta' || iconic === 'arachnida') return 'insect';
+  return 'mammal';
+}
 
 async function fetchJson<T>(url: string, timeoutMs = 6000): Promise<T | null> {
   try {
@@ -35,7 +66,7 @@ async function fetchText(url: string, timeoutMs = 6000): Promise<string | null> 
 let cache: { at: number; data: any } = { at: 0, data: null };
 
 async function buildLayers() {
-  const [quakes, eonet, gdacsXml, ovation, aisShips, milAir, inat] = await Promise.all([
+  const [quakes, eonet, gdacsXml, ovation, aisShips, milAir, inat, inatVessels] = await Promise.all([
     fetchJson<any>('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson'),
     fetchJson<any>('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=40'),
     fetchText('https://www.gdacs.org/xml/rss.xml'),
@@ -43,30 +74,54 @@ async function buildLayers() {
     fetchJson<any>('https://meri.digitraffic.fi/api/ais/v1/locations', 9000),
     fetchJson<any>('https://api.adsb.lol/v2/mil', 8000),
     fetchJson<any>('https://api.inaturalist.org/v1/observations?order=desc&order_by=created_at&per_page=200&has%5B%5D=geo', 8000),
+    fetchJson<any>('https://meri.digitraffic.fi/api/ais/v1/vessels', 9000),
   ]);
+  const vessels = inatVessels as any;
+
+  const shipTypeByMmsi = new Map<number, number>();
+  for (const v of vessels ?? []) {
+    if (Number.isFinite(v?.mmsi) && Number.isFinite(v?.shipType)) shipTypeByMmsi.set(v.mmsi, v.shipType);
+  }
 
   const ships: LayerPoint[] = (aisShips?.features ?? [])
     .filter((f: any) => Number.isFinite(f?.geometry?.coordinates?.[0]))
     .filter((_: any, i: number) => i % 2 === 0)
     .slice(0, 320)
-    .map((f: any) => ({ lat: Math.round(f.geometry.coordinates[1] * 100) / 100, lon: Math.round(f.geometry.coordinates[0] * 100) / 100, kind: 'ship' }));
+    .map((f: any) => ({
+      lat: Math.round(f.geometry.coordinates[1] * 100) / 100,
+      lon: Math.round(f.geometry.coordinates[0] * 100) / 100,
+      kind: 'ship',
+      variant: shipVariant(shipTypeByMmsi.get(f.properties?.mmsi ?? f.mmsi) ?? 0),
+      heading: Number.isFinite(f.properties?.cog) ? Math.round(f.properties.cog) : undefined,
+    }));
 
   const military: LayerPoint[] = (milAir?.ac ?? [])
     .filter((a: any) => Number.isFinite(a?.lat) && Number.isFinite(a?.lon))
     .filter((_: any, i: number) => i % 2 === 0)
     .slice(0, 200)
-    .map((a: any) => ({ lat: Math.round(a.lat * 100) / 100, lon: Math.round(a.lon * 100) / 100, kind: 'military' }));
+    .map((a: any) => ({
+      lat: Math.round(a.lat * 100) / 100,
+      lon: Math.round(a.lon * 100) / 100,
+      kind: 'military',
+      variant: aircraftVariant(a.t ?? ''),
+      heading: Number.isFinite(a.track) ? Math.round(a.track) : undefined,
+    }));
 
 
   const wildlife: LayerPoint[] = (inat?.results ?? [])
     .map((o: any) => {
-      if (o.geojson?.coordinates) return { lat: o.geojson.coordinates[1], lon: o.geojson.coordinates[0] };
-      const parts = (o.location ?? '').split(',');
-      return { lat: parseFloat(parts[0]), lon: parseFloat(parts[1]) };
+      let lat: number, lon: number;
+      if (o.geojson?.coordinates) { lat = o.geojson.coordinates[1]; lon = o.geojson.coordinates[0]; }
+      else {
+        const parts = (o.location ?? '').split(',');
+        lat = parseFloat(parts[0]); lon = parseFloat(parts[1]);
+      }
+      const variant = wildlifeVariant(o.taxon?.iconic_taxon_name ?? '', `${o.taxon?.preferred_common_name ?? ''} ${o.species_guess ?? ''}`);
+      return { lat, lon, variant };
     })
-    .filter((pt: any) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon) && Math.abs(pt.lat) <= 90)
+    .filter((pt: any) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon) && Math.abs(pt.lat) <= 90 && pt.variant)
     .slice(0, 140)
-    .map((pt: any) => ({ lat: Math.round(pt.lat * 100) / 100, lon: Math.round(pt.lon * 100) / 100, kind: 'wildlife' }));
+    .map((pt: any) => ({ lat: Math.round(pt.lat * 100) / 100, lon: Math.round(pt.lon * 100) / 100, kind: 'wildlife', variant: pt.variant }));
 
   const auroraCoords: number[][] = ovation?.coordinates ?? [];
   const auroraStride = Math.max(1, Math.ceil(auroraCoords.length / 2600));
