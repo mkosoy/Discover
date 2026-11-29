@@ -837,9 +837,9 @@ export default function DiscoverApp() {
         <div className="helpSteps">
           <div><b>Surprise Me</b><p>Jumps you somewhere interesting on Earth right now — a storm being measured, a volcano restless, a city waking up.</p></div>
           <div><b>Tour</b><p>The planet performs: the best live moments ranked and woven across continents, auto-advancing. Press once, just watch.</p></div>
-          <div><b>Tap anywhere</b><p>Touch any point on the globe — ocean, desert, ice — and Elsewhere reads that place: weather, aircraft overhead, nearest cameras, hazards, the satellites above it.</p></div>
+          <div><b>Read the planet directly</b><p>Tap a glowing dot for its live story. Double-tap open ground — ocean, desert, ice — and Elsewhere reads that exact place: weather, aircraft overhead, nearest cameras, hazards, the satellites above it. Tap the empty globe to close what you're reading.</p></div>
           <div><b>My sky</b><p>Reads what is directly above you right now. Coordinates are rounded to ~1 km on your device before anything leaves it.</p></div>
-          <div><b>Browse</b><p>Everything happening at once, grouped by ocean, earth, sky, human systems and space.</p></div>
+          <div><b>Browse</b><p>Everything happening at once, grouped by ocean, earth, sky, human systems and space. The layer chips on the globe switch quakes, fires, aircraft, ships, cameras and signals on and off the planet.</p></div>
           <div><b>Investigations</b><p>Deeper stories built by combining weak signals — instruments agreeing across thousands of kilometers, absences that are themselves evidence, events not yet in any news feed.</p></div>
         </div>
         <details className="sourcesDirectory"><summary>The public data behind this — {(() => { const urls = new Set<string>(); discoveries.forEach(d => d.sources?.forEach((s: any) => urls.add(s.url))); investigations.forEach(i2 => i2.sources?.forEach((s: any) => urls.add(s.url))); return urls.size; })()} live sources</summary>
