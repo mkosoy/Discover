@@ -309,7 +309,20 @@ export default function DiscoverApp() {
   useEffect(() => {
     let cancelled = false;
     const load = async (initial = false) => {
-      const discoveriesPromise = fetch('/api/discoveries', { cache: 'no-store' }).then(r => r.json()).catch(() => ({ discoveries: [] }));
+      const fetchFeed = async (attempt = 0): Promise<any> => {
+        try {
+          const r = await fetch('/api/discoveries', { cache: 'no-store' });
+          const d = await r.json();
+          const list = Array.isArray(d) ? d : d?.discoveries ?? [];
+          if (list.length > 0) return { discoveries: list };
+        } catch { /* fall through to retry */ }
+        if (attempt < 5) {
+          await new Promise(res => setTimeout(res, 5000 + attempt * 3000));
+          return fetchFeed(attempt + 1);
+        }
+        return { discoveries: [] };
+      };
+      const discoveriesPromise = fetchFeed();
       const investigationsPromise = fetch('/api/investigations', { cache: 'no-store' }).then(r => r.json()).catch(() => ({ investigations: [] }));
       const d = await discoveriesPromise;
       if (cancelled) return;
