@@ -120,11 +120,18 @@ async function buildLayers() {
       return { lat, lon, variant };
     })
     .filter((pt: any) => Number.isFinite(pt.lat) && Number.isFinite(pt.lon) && Math.abs(pt.lat) <= 90 && pt.variant)
-    .slice(0, 140)
     .map((pt: any) => ({ lat: Math.round(pt.lat * 100) / 100, lon: Math.round(pt.lon * 100) / 100, kind: 'wildlife', variant: pt.variant }));
 
+  // charismatic fauna first; cap insects so they don't dominate the layer
+  const wildlifeSorted = [
+    ...wildlife.filter(p => p.variant !== 'insect'),
+    ...wildlife.filter(p => p.variant === 'insect').slice(0, 12),
+  ].slice(0, 140);
+  wildlife.length = 0;
+  wildlife.push(...wildlifeSorted);
+
   const auroraCoords: number[][] = ovation?.coordinates ?? [];
-  const auroraStride = Math.max(1, Math.ceil(auroraCoords.length / 2600));
+  const auroraStride = Math.max(1, Math.ceil(auroraCoords.length / 5200));
   const aurora: LayerPoint[] = auroraCoords
     .filter((row, index) => index % auroraStride === 0 && row[2] >= 6)
     .map(row => ({ lon: row[0] > 180 ? row[0] - 360 : row[0], lat: row[1], mag: 2.4 + row[2] / 100 * 3.4, prob: row[2] }));

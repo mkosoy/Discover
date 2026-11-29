@@ -339,7 +339,7 @@ function ModelLayer({ points, kind, color, altitude, scale = 1, opacity = .95, c
   </>;
 }
 
-function PulseLayer({ points, color, colorFor, size, altitude = 1.368, opacity = .8, pulse = .3, scaleByMag }: { points: LayerPoint[]; color: string; colorFor?: (point: LayerPoint) => string; size: number; altitude?: number; opacity?: number; pulse?: number; scaleByMag?: boolean }) {
+function PulseLayer({ points, color, colorFor, size, altitude = 1.368, opacity = .8, pulse = .3, scaleByMag, shape = 'sphere' }: { points: LayerPoint[]; color: string; colorFor?: (point: LayerPoint) => string; size: number; altitude?: number; opacity?: number; pulse?: number; scaleByMag?: boolean; shape?: 'sphere' | 'spike' }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const matrices = useMemo(() => points.map(point => {
     const scale = scaleByMag && point.mag ? Math.min(2.1, .5 + (point.mag - 2.4) * .38) : 1;
@@ -368,7 +368,7 @@ function PulseLayer({ points, color, colorFor, size, altitude = 1.368, opacity =
   });
   if (!points.length) return null;
   return <instancedMesh key={`pulse-${points.length}`} ref={ref} args={[undefined, undefined, Math.max(1, points.length)]}>
-    <sphereGeometry args={[size, 6, 6]} />
+    {shape === 'spike' ? <octahedronGeometry args={[size, 0]} /> : <sphereGeometry args={[size, 6, 6]} />}
     <meshBasicMaterial color={colorFor ? '#ffffff' : color} transparent opacity={opacity} blending={THREE.AdditiveBlending} depthWrite={false} />
   </instancedMesh>;
 }
@@ -444,22 +444,22 @@ function IssMover() {
       <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.036, .0016, 6, 32]} /><meshBasicMaterial color="#8fbfff" transparent opacity={.55} /></mesh>
     </group>
     <instancedMesh key={`iss-trail-${trail.current.length}`} ref={trailRef} args={[undefined, undefined, Math.max(1, trail.current.length)]}>
-      <sphereGeometry args={[.006, 6, 6]} />
-      <meshBasicMaterial color="#7fb8ff" transparent opacity={.34} />
+      <sphereGeometry args={[.0042, 6, 6]} />
+      <meshBasicMaterial color="#7fb8ff" transparent opacity={.22} />
     </instancedMesh>
   </>;
 }
 
 function PlanetActivity({ layers }: { layers: PlanetLayers }) {
   return <>
-    <PulseLayer points={layers.quakes} color="#ff8a5c" colorFor={quakeAgeColor} size={.0075} opacity={.6} pulse={.16} scaleByMag />
+    <PulseLayer points={layers.quakes} color="#ff8a5c" colorFor={quakeAgeColor} size={.0085} opacity={.62} pulse={.16} scaleByMag shape="spike" />
     <ModelLayer points={layers.fires} kind="fire" color="#ff7a3c" altitude={1.366} scale={4} />
     <ModelLayer points={layers.storms} kind="storm" color="#9db1ff" altitude={1.375} scale={5} opacity={.85} />
     <ModelLayer points={layers.volcanoes} kind="volcano" color="#ff6a52" altitude={1.366} scale={4.2} />
-    {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.011} altitude={1.42} opacity={.3} pulse={.14} scaleByMag /> : null}
-    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={3.4} opacity={.9} colorFor={variant => variant === 'passenger' ? '#eaf6ff' : variant === 'cargo' ? '#ffc98a' : variant === 'tanker' ? '#ff9d8a' : variant === 'fishing' ? '#a8f0c8' : '#9fdcf5'} /> : null}
-    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={4} opacity={.95} colorFor={variant => variant === 'fighter' ? '#ffd75c' : variant === 'heli' ? '#a9e07a' : variant === 'awacs' ? '#f2f7ff' : variant === 'transport' ? '#d8c890' : '#ffcf5c'} /> : null}
-    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={3.6} opacity={.9} colorFor={variant => variant === 'bird' ? '#bfe8ff' : variant === 'marine' ? '#7ad4ff' : variant === 'insect' ? '#e8ffa8' : variant === 'reptile' ? '#b8e07a' : '#8affc1'} /> : null}
+    {layers.aurora?.length ? <PulseLayer points={layers.aurora} color="#5cf2a8" size={.02} altitude={1.42} opacity={.2} pulse={.09} scaleByMag /> : null}
+    {layers.ships?.length ? <ModelLayer points={layers.ships} kind="ship" color="#9fdcf5" altitude={1.358} scale={3.8} opacity={.9} colorFor={variant => variant === 'passenger' ? '#eaf6ff' : variant === 'cargo' ? '#ffc98a' : variant === 'tanker' ? '#ff9d8a' : variant === 'fishing' ? '#a8f0c8' : '#9fdcf5'} /> : null}
+    {layers.military?.length ? <ModelLayer points={layers.military} kind="aircraft" color="#ffcf5c" altitude={1.395} scale={4.4} opacity={.95} colorFor={variant => variant === 'fighter' ? '#ffd75c' : variant === 'heli' ? '#a9e07a' : variant === 'awacs' ? '#f2f7ff' : variant === 'transport' ? '#d8c890' : '#ffcf5c'} /> : null}
+    {layers.wildlife?.length ? <ModelLayer points={layers.wildlife} kind="wildlife" color="#8affc1" altitude={1.358} scale={4} opacity={.9} colorFor={variant => variant === 'bird' ? '#bfe8ff' : variant === 'marine' ? '#7ad4ff' : variant === 'insect' ? '#e8ffa8' : variant === 'reptile' ? '#b8e07a' : '#8affc1'} /> : null}
   </>;
 }
 
@@ -778,8 +778,8 @@ export default function Globe({ active, discoveries, investigations, cameras, sk
     <Canvas camera={{ position: [0, 1.8, 7.6], fov: 42 }} dpr={isMobile ? [1, 1.5] : [1, 2]} gl={{ antialias: !isMobile, alpha: true, powerPreference: 'high-performance' }}>
       <IntroZoom />
       <color attach="background" args={['#02040c']} />
-      <ambientLight intensity={.52} />
-      <directionalLight position={[sun.x, sun.y, sun.z]} intensity={3.1} />
+      <ambientLight intensity={.62} />
+      <directionalLight position={[sun.x, sun.y, sun.z]} intensity={3.55} />
       <pointLight position={[-3, -2, -2]} intensity={.38} color="#5b7cff" />
       <Stars radius={80} depth={35} count={isMobile ? 1800 : 3600} factor={3.2} saturation={0} fade speed={.45} />
       <Earth active={active} discoveries={discoveries} investigations={investigations} cameras={cameras} sky={sky} layers={layers} onSelect={onSelect} onSelectCamera={onSelectCamera} onSelectInvestigation={onSelectInvestigation} onBackgroundTap={onBackgroundTap} />
