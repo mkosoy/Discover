@@ -3506,6 +3506,26 @@ export async function getDiscoveries(): Promise<Discovery[]> {
       }
     }
 
+    // Extreme volcanic swarms — crisis-level unrest under a monitored volcano earns cataclysm tier with crater witness cams.
+    for (const card of out) {
+      if (!['volcano-swarm-now', 'volcano-unrest-live'].includes(card.id)) continue;
+      const countFact = card.facts.find(f2 => /quake|shaken|events/i.test(f2.label + ' ' + String(f2.value)));
+      const countMatch = card.title.match(/shaken (\d+) times/) ?? String(countFact?.value ?? '').match(/(\d+)/);
+      const quakeCount = countMatch ? parseInt(countMatch[1], 10) : 0;
+      if (quakeCount >= 40) {
+        (card as any).cataclysm = true;
+        card.score = Math.max(card.score, 94);
+        card.kicker = 'CATACLYSM WATCH — volcanic crisis unfolding';
+        if (!card.mediaVideo && card.location) {
+          const witnesses = witnessCamsFor(card.location.lat, card.location.lon, 250);
+          if (witnesses[0]?.c.youtubeId) {
+            card.mediaVideo = cameraEmbed(witnesses[0].c);
+            card.facts = [{ label: 'Witness views', value: `${witnesses[0].c.title} is watching the volcano live — ${Math.round(witnesses[0].dist)} km away`, kind: 'observed' }, ...card.facts];
+          }
+        }
+      }
+    }
+
     if (cataclysmCards.length) out.push(...cataclysmCards);
   }
 

@@ -141,3 +141,5 @@ main.watching .heroCopy{opacity:0;transform:translateY(-8px);pointer-events:none
 
 @media (max-width: 760px) { .layerLegend.interactive.dimmed { bottom: 168px; } }
 .layerLegend.interactive { transition: opacity .3s ease; }
+
+@media (max-width: 760px) { .cataclysmBanner{padding:9px 16px;border-radius:14px;max-width:calc(100vw - 32px)} .cataclysmBanner b{font-size:14px} .cataclysmBanner>span:first-child{font-size:10px} }
